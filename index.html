@@ -230,8 +230,8 @@ header{
 .workspace{
   flex:1;overflow:hidden;
   display:flex;flex-direction:column;
-  /* leave room for bottom toolbar ~60px + safe area */
-  padding-bottom:calc(60px + var(--safe-bottom));
+  /* leave room for bottom toolbar ~64px + safe area */
+  padding-bottom:calc(64px + var(--safe-bottom));
 }
 
 /* CANVAS */
@@ -1961,7 +1961,7 @@ renderProjectScreen();
   const banner = document.createElement('div');
   banner.id = 'pwa-banner';
   banner.style.cssText = `
-    position:fixed;bottom:calc(var(--safe-bottom, 0px) + 70px);left:50%;
+    position:fixed;bottom:calc(var(--safe-bottom, 0px) + 80px);left:50%;
     transform:translateX(-50%) translateY(120px);
     background:#1a2330;border:1px solid #f0a500;border-radius:14px;
     padding:12px 16px;display:flex;align-items:center;gap:12px;
@@ -1995,6 +1995,11 @@ renderProjectScreen();
 
   function hideBanner() {
     banner.style.transform = 'translateX(-50%) translateY(120px)';
+  }
+
+  // Nếu đang chạy standalone (đã cài) → ẩn banner hoàn toàn
+  if (window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone) {
+    banner.style.display = 'none';
   }
 
   // Lắng nghe sự kiện beforeinstallprompt (Android Chrome)
