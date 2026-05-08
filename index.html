@@ -1,0 +1,2041 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Quản Lý Mặt Bằng Đất Nền</title>
+<meta name="description" content="Ứng dụng quản lý mặt bằng đất nền"/>
+<meta name="theme-color" content="#f0a500"/>
+<meta name="mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+<meta name="apple-mobile-web-app-title" content="Mặt Bằng"/>
+<link rel="manifest" href="./manifest.json"/>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+:root{
+  --bg:#0b0f14;--surface:#131920;--surface2:#1a2330;--surface3:#1f2a38;
+  --border:#263040;--border2:#334055;--accent:#f0a500;--accent2:#ffc840;
+  --fill-sold:rgba(180,20,20,0.86);
+  --fill-off:rgba(192,192,192,0.88);
+  --stroke-sold:#b01010;--stroke-off:#a0a0a0;
+  --chip-a:#27ae78;--chip-s:#e04040;--chip-o:#C0C0C0;
+  --text:#dce6f0;--text2:#8fa3b8;--text3:#4a5f72;
+  --ease:.2s cubic-bezier(.4,0,.2,1);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+html,body{height:100%;overflow:hidden;-webkit-text-size-adjust:100%;}
+body{font-family:'Be Vietnam Pro',sans-serif;background:var(--bg);color:var(--text);display:flex;flex-direction:column;}
+
+/* ══════════════════════════════
+   PROJECT SCREEN
+══════════════════════════════ */
+#project-screen{
+  position:fixed;inset:0;background:var(--bg);
+  display:flex;flex-direction:column;
+  z-index:500;transition:opacity .3s;
+}
+#project-screen.hide{opacity:0;pointer-events:none;}
+
+.ps-header{
+  height:54px;background:var(--surface);border-bottom:1px solid var(--border);
+  display:flex;align-items:center;padding:0 16px;gap:12px;flex-shrink:0;
+  padding-top:env(safe-area-inset-top,0);
+}
+.ps-logo{font-family:'Bebas Neue',sans-serif;font-size:20px;letter-spacing:3px;color:var(--accent);}
+.ps-logo span{color:var(--text2);}
+.ps-hgap{flex:1;}
+.ps-tagline{display:none;}
+
+.ps-body{flex:1;overflow-y:auto;padding:16px;}
+.ps-body::-webkit-scrollbar{width:3px;}
+.ps-body::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px;}
+
+.ps-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;gap:10px;}
+.ps-title{font-size:17px;font-weight:800;letter-spacing:-.3px;}
+.ps-title span{color:var(--accent);}
+
+.btn-new-proj{
+  display:flex;align-items:center;gap:6px;
+  padding:9px 16px;border-radius:10px;
+  background:var(--accent);color:#000;border:none;
+  font-size:13px;font-weight:800;font-family:inherit;
+  cursor:pointer;transition:all var(--ease);
+  -webkit-tap-highlight-color:transparent;
+  white-space:nowrap;
+}
+.btn-new-proj:active{background:var(--accent2);}
+
+.proj-grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(160px,1fr));
+  gap:12px;
+}
+
+.proj-card{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:14px;overflow:hidden;cursor:pointer;
+  transition:all var(--ease);position:relative;
+  -webkit-tap-highlight-color:transparent;
+}
+.proj-card:active{border-color:var(--accent);transform:scale(.98);}
+
+.proj-thumb{
+  height:110px;background:var(--surface2);
+  display:flex;align-items:center;justify-content:center;
+  overflow:hidden;position:relative;
+}
+.proj-thumb img{width:100%;height:100%;object-fit:cover;opacity:.85;}
+.proj-thumb-empty{font-size:32px;opacity:.2;}
+.proj-thumb-overlay{
+  position:absolute;inset:0;
+  background:linear-gradient(to bottom,transparent 40%,rgba(11,15,20,.8));
+}
+
+.proj-info{padding:10px 12px 4px;}
+.proj-name{font-size:13px;font-weight:800;margin-bottom:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.proj-meta{font-size:10px;color:var(--text3);display:flex;align-items:center;gap:8px;}
+.proj-stat{display:flex;align-items:center;gap:3px;}
+.proj-dot{width:5px;height:5px;border-radius:50%;}
+
+.proj-actions{
+  display:flex;border-top:1px solid var(--border);
+}
+.proj-btn{
+  flex:1;padding:10px 0;border:none;background:transparent;
+  color:var(--text3);font-size:12px;font-weight:700;font-family:inherit;
+  cursor:pointer;transition:all var(--ease);
+  border-right:1px solid var(--border);
+  -webkit-tap-highlight-color:transparent;
+}
+.proj-btn:last-child{border-right:none;}
+.proj-btn:active{background:var(--surface2);}
+.proj-btn.open{color:var(--accent);}
+.proj-btn.del:active{background:rgba(224,64,64,.1);color:var(--chip-s);}
+
+.ps-empty{
+  grid-column:1/-1;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  padding:48px 24px;text-align:center;gap:12px;
+  border:2px dashed var(--border2);border-radius:14px;
+}
+.ps-empty-icon{font-size:44px;opacity:.25;}
+.ps-empty-title{font-size:15px;font-weight:700;color:var(--text2);}
+.ps-empty-sub{font-size:12px;color:var(--text3);line-height:1.7;}
+
+/* ══════════════════════════════
+   MODAL
+══════════════════════════════ */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.78);display:flex;align-items:flex-end;justify-content:center;z-index:600;opacity:0;pointer-events:none;transition:opacity .2s;}
+.overlay.show{opacity:1;pointer-events:all;}
+.modal{
+  background:var(--surface2);border:1px solid var(--border2);
+  border-radius:20px 20px 0 0;padding:20px 20px calc(20px + var(--safe-bottom));
+  width:100%;max-width:480px;
+  transform:translateY(20px);transition:transform .25s;
+}
+.overlay.show .modal{transform:translateY(0);}
+.modal-drag{width:36px;height:4px;background:var(--border2);border-radius:2px;margin:0 auto 16px;}
+.modal h3{font-size:15px;font-weight:800;margin-bottom:14px;color:var(--accent);}
+.modal label{font-size:11px;color:var(--text2);display:block;margin-bottom:5px;}
+.modal input{
+  width:100%;background:var(--bg);border:1px solid var(--border2);
+  border-radius:10px;padding:12px 14px;color:var(--text);
+  font-size:16px;font-weight:700;font-family:inherit;outline:none;
+  transition:border-color var(--ease);margin-bottom:16px;
+}
+.modal input:focus{border-color:var(--accent);}
+.modal-acts{display:flex;gap:8px;}
+.m-ok{flex:1;padding:13px;background:var(--accent);color:#000;border:none;border-radius:10px;font-size:14px;font-weight:800;font-family:inherit;cursor:pointer;}
+.m-ok:active{opacity:.85;}
+.m-cancel{padding:13px 18px;background:transparent;border:1px solid var(--border2);color:var(--text2);border-radius:10px;font-size:14px;font-family:inherit;cursor:pointer;}
+.m-cancel:active{border-color:var(--chip-s);color:var(--chip-s);}
+
+/* ══════════════════════════════
+   MAIN APP
+══════════════════════════════ */
+#app-screen{display:flex;flex-direction:column;height:100%;opacity:0;transition:opacity .3s;}
+#app-screen.show{opacity:1;}
+
+/* HEADER — compact mobile */
+header{
+  height:48px;flex-shrink:0;
+  background:var(--surface);border-bottom:1px solid var(--border);
+  display:flex;align-items:center;padding:0 10px;gap:6px;
+}
+.logo{font-family:'Bebas Neue',sans-serif;font-size:15px;letter-spacing:2px;color:var(--accent);white-space:nowrap;}
+.logo span{color:var(--text2);}
+.btn-back{
+  display:flex;align-items:center;gap:4px;
+  padding:6px 10px;border-radius:8px;
+  border:1px solid var(--border2);background:transparent;
+  color:var(--text3);font-size:12px;font-weight:700;font-family:inherit;
+  cursor:pointer;white-space:nowrap;
+  -webkit-tap-highlight-color:transparent;
+}
+.btn-back:active{border-color:var(--accent);color:var(--accent);}
+.proj-name-badge{
+  font-size:11px;font-weight:700;color:var(--text2);
+  background:var(--surface2);border:1px solid var(--border);
+  border-radius:6px;padding:3px 8px;
+  max-width:100px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.hgap{flex:1;}
+/* hide chips on mobile, show mode badge only */
+.chip{display:none;}
+.mode-badge{
+  padding:4px 10px;border-radius:99px;font-size:9px;font-weight:700;
+  letter-spacing:1px;text-transform:uppercase;
+  border:1px solid var(--border2);color:var(--text3);background:var(--surface2);
+}
+.mode-badge.draw-rect{background:rgba(240,165,0,.15);border-color:var(--accent);color:var(--accent);}
+.mode-badge.draw-poly{background:rgba(99,179,237,.15);border-color:#63b3ed;color:#63b3ed;}
+
+/* TOOLBAR — bottom fixed, icon+label style */
+.toolbar{
+  position:fixed;bottom:0;left:0;right:0;z-index:100;
+  height:auto;
+  background:var(--surface);
+  border-top:1px solid var(--border);
+  display:flex;align-items:stretch;
+  padding-bottom:var(--safe-bottom);
+  overflow:visible;
+  flex-shrink:0;
+}
+.tb{
+  flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:3px;padding:8px 2px 6px;
+  border:none;background:transparent;
+  color:var(--text3);font-size:9px;font-weight:700;font-family:inherit;
+  cursor:pointer;white-space:nowrap;
+  border-radius:0;
+  -webkit-tap-highlight-color:transparent;
+  transition:color var(--ease),background var(--ease);
+}
+.tb .tb-icon{font-size:20px;line-height:1;}
+.tb:active{background:var(--surface2);}
+.tb.on{color:var(--accent);}
+.tb.on .tb-icon{filter:drop-shadow(0 0 4px rgba(240,165,0,.6));}
+.tb.poly-on{color:#63b3ed;}
+.tb.green{color:var(--chip-a);}
+.tb.red{color:var(--chip-s);}
+.tb.tbsep{width:1px;flex:0 0 1px;background:var(--border);padding:0;min-height:40px;}
+/* hide desktop-only elements in toolbar */
+.tsep{display:none;}
+.tlbl{display:none;}
+
+/* WORKSPACE — full screen canvas, panel as bottom drawer */
+.workspace{
+  flex:1;overflow:hidden;
+  display:flex;flex-direction:column;
+  /* leave room for bottom toolbar ~60px + safe area */
+  padding-bottom:calc(60px + var(--safe-bottom));
+}
+
+/* CANVAS */
+.canvas-panel{
+  flex:1;overflow:hidden;
+  background:#090d12;
+  display:flex;align-items:flex-start;justify-content:flex-start;
+  position:relative;
+  touch-action:none;
+}
+.upload-zone{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:12px;width:100%;min-height:100%;
+  border:2px dashed var(--border2);border-radius:14px;
+  margin:16px;padding:40px 24px;text-align:center;cursor:pointer;
+  -webkit-tap-highlight-color:transparent;
+}
+.uz-icon{font-size:44px;opacity:.3;}
+.uz-title{font-size:16px;font-weight:700;color:var(--text2);}
+.uz-sub{font-size:12px;color:var(--text3);line-height:1.65;}
+.uz-btn{padding:10px 28px;background:var(--accent);color:#000;border:none;border-radius:10px;font-size:13px;font-weight:700;font-family:inherit;cursor:pointer;}
+#drawing-root{position:relative;display:none;flex-shrink:0;}
+#bg-image{display:block;max-width:100%;user-select:none;pointer-events:none;}
+#overlay-svg{position:absolute;top:0;left:0;width:100%;height:100%;}
+
+/* ZONE STYLES */
+.zr{stroke-width:0;cursor:pointer;transition:fill .18s,stroke .18s,stroke-width .15s;}
+.zr.available{fill:rgba(0,0,0,0);stroke:rgba(240,165,0,0);}
+.zr.available:hover,.zr.available:active{fill:rgba(240,165,0,.1);stroke:rgba(240,165,0,.6);stroke-width:2;}
+.zr.sold{fill:var(--fill-sold);stroke:var(--stroke-sold);stroke-width:1.5;}
+.zr.sold:active{fill:rgba(200,15,15,.94);}
+.zr.off{fill:var(--fill-off);stroke:var(--stroke-off);stroke-width:1.5;}
+.zr.off:active{fill:rgba(192,192,192,.96);}
+#drag-preview{fill:rgba(220,30,30,.15);stroke:#ff3333;stroke-width:2.5;stroke-dasharray:6 3;pointer-events:none;}
+.poly-point{fill:#ff4444;stroke:#fff;stroke-width:1.5;cursor:pointer;}
+#poly-line{fill:none;stroke:#ff4444;stroke-width:2.5;stroke-dasharray:5 3;pointer-events:none;}
+#poly-cursor-line{stroke:#ff4444;stroke-width:1.5;stroke-dasharray:4 3;pointer-events:none;opacity:.7;}
+
+/* EDIT MODE — kéo chỉnh lô */
+.edit-handle{fill:#ff4444;stroke:#fff;stroke-width:2;cursor:move;opacity:.9;}
+.edit-handle.corner{fill:#ff4444;}
+.edit-handle.edge-mid{fill:#ffffff;stroke:#ff4444;stroke-width:2;opacity:.85;}
+.edit-handle.move-center{fill:#f0a500;}
+.edit-outline{fill:rgba(255,60,60,.08);stroke:#ff3333;stroke-width:2;stroke-dasharray:5 3;pointer-events:none;}
+.tb.edit-on{color:#ff6b6b;}
+.tb.edit-on .tb-icon{filter:drop-shadow(0 0 4px rgba(255,60,60,.7));}
+
+/* BOTTOM SHEET — lot list panel */
+.right-panel{
+  position:fixed;bottom:calc(60px + var(--safe-bottom));left:0;right:0;
+  height:52px; /* collapsed: just show header */
+  max-height:70vh;
+  background:var(--surface);
+  border-top:1px solid var(--border);
+  border-radius:16px 16px 0 0;
+  display:flex;flex-direction:column;
+  overflow:hidden;
+  z-index:90;
+  transition:height .3s cubic-bezier(.4,0,.2,1);
+  box-shadow:0 -4px 24px rgba(0,0,0,.4);
+}
+.right-panel.expanded{height:70vh;}
+
+.rp-drag-handle{
+  width:100%;display:flex;justify-content:center;align-items:center;
+  padding:8px 0 4px;flex-shrink:0;cursor:pointer;
+  -webkit-tap-highlight-color:transparent;
+}
+.rp-drag-pill{width:36px;height:4px;background:var(--border2);border-radius:2px;}
+
+.rp-head{padding:0 13px 9px;border-bottom:1px solid var(--border);flex-shrink:0;}
+.rp-head-top{display:flex;align-items:center;gap:8px;margin-bottom:8px;}
+.rp-head h2{font-size:13px;font-weight:700;flex:1;}
+.rp-cnt-inline{font-size:11px;color:var(--text3);}
+
+.srch{width:100%;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:8px 10px;color:var(--text);font-size:14px;font-family:inherit;outline:none;transition:border-color var(--ease);}
+.srch:focus{border-color:var(--accent);}
+.srch::placeholder{color:var(--text3);}
+.ftabs{display:flex;gap:4px;margin-top:7px;}
+.ftab{flex:1;padding:5px 0;border:1px solid var(--border2);border-radius:6px;background:transparent;color:var(--text3);font-size:10px;font-weight:600;font-family:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;}
+.ftab.on{background:var(--accent);border-color:var(--accent);color:#000;}
+.lot-list{flex:1;overflow-y:auto;padding:8px;-webkit-overflow-scrolling:touch;}
+.lot-list::-webkit-scrollbar{display:none;}
+
+/* LOT CARD */
+.lcard{border:1px solid var(--border);border-radius:10px;margin-bottom:6px;background:var(--surface2);cursor:pointer;transition:all var(--ease);overflow:hidden;-webkit-tap-highlight-color:transparent;}
+.lcard:active{border-color:var(--accent);}
+.lcard.sel{border-color:var(--accent);box-shadow:0 0 0 2px rgba(240,165,0,.18);}
+.lcard-top{display:flex;align-items:center;justify-content:space-between;padding:10px 12px 8px;}
+.lcard-left{display:flex;align-items:center;gap:8px;}
+.cdot{width:9px;height:9px;border-radius:50%;flex-shrink:0;}
+.cdot.available{background:var(--chip-a);}.cdot.sold{background:var(--chip-s);}.cdot.off{background:var(--chip-o);}
+.cid{font-size:14px;font-weight:700;}
+.cdel{padding:4px 9px;border-radius:6px;border:1px solid var(--border2);color:var(--text3);background:transparent;font-size:12px;font-family:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;}
+.cdel:active{border-color:var(--chip-s);color:var(--chip-s);}
+.status-btns{display:flex;border-top:1px solid var(--border);}
+.sbtn{flex:1;padding:8px 0;border:none;background:transparent;color:var(--text3);font-size:11px;font-weight:700;font-family:inherit;cursor:pointer;border-right:1px solid var(--border);-webkit-tap-highlight-color:transparent;}
+.sbtn:last-child{border-right:none;}
+.sbtn:active{background:var(--surface3);}
+.sbtn.cur-available{background:rgba(39,174,120,.15);color:var(--chip-a);}
+.sbtn.cur-sold{background:rgba(224,64,64,.15);color:var(--chip-s);}
+.sbtn.cur-off{background:rgba(192,192,192,.15);color:var(--chip-o);}
+.empty{padding:28px 0;text-align:center;color:var(--text3);font-size:12px;line-height:1.8;}
+
+/* LEGEND — inside panel */
+.legend{display:flex;align-items:center;gap:10px;padding:6px 13px 7px;border-bottom:1px solid var(--border);flex-shrink:0;}
+.leg{display:flex;align-items:center;gap:4px;font-size:10px;color:var(--text3);}
+.leg-box{width:12px;height:12px;border-radius:2px;flex-shrink:0;}
+.leg-box.available{background:rgba(240,165,0,.12);border:1.5px solid rgba(240,165,0,.35);}
+.leg-box.sold{background:var(--fill-sold);border:1.5px solid var(--stroke-sold);}
+.leg-box.off{background:var(--fill-off);border:1.5px solid var(--stroke-off);}
+.rp-foot{display:none;}
+
+/* POLY HINT */
+.poly-hint{position:absolute;top:10px;left:50%;transform:translateX(-50%);background:rgba(13,18,26,.92);border:1px solid #63b3ed;border-radius:8px;padding:6px 14px;font-size:11px;color:#63b3ed;pointer-events:none;white-space:nowrap;display:none;z-index:10;}
+.poly-hint.show{display:block;}
+
+/* SNAP INDICATOR */
+#snap-indicator{position:absolute;top:10px;left:10px;background:rgba(13,18,26,.92);border:1px solid var(--accent);border-radius:8px;padding:5px 12px;font-size:10px;font-weight:700;color:var(--accent);pointer-events:none;z-index:15;opacity:0;transition:opacity .15s;letter-spacing:.5px;}
+#snap-indicator.show{opacity:1;}
+.tb.snap-on{color:#4ade80;}
+.tb.snap-on .tb-icon{filter:drop-shadow(0 0 4px rgba(74,222,128,.6));}
+
+/* ZOOM CONTROLS */
+.zoom-ctrl{
+  position:absolute;top:10px;right:10px;
+  display:flex;flex-direction:column;gap:4px;z-index:20;
+}
+.zoom-btn{
+  width:44px;height:44px;border-radius:12px;
+  background:rgba(19,25,32,.88);border:1px solid var(--border2);
+  color:var(--text);font-size:22px;font-weight:700;
+  display:flex;align-items:center;justify-content:center;
+  cursor:pointer;
+  box-shadow:0 2px 10px rgba(0,0,0,.5);
+  -webkit-tap-highlight-color:transparent;user-select:none;
+  backdrop-filter:blur(6px);
+}
+.zoom-btn:active{background:var(--accent);color:#000;border-color:var(--accent);}
+.zoom-lbl{
+  width:44px;height:26px;border-radius:7px;
+  background:rgba(19,25,32,.88);border:1px solid var(--border);
+  color:var(--text3);font-size:10px;font-weight:700;
+  display:flex;align-items:center;justify-content:center;
+  backdrop-filter:blur(6px);
+}
+.zoom-fit{font-size:12px;}
+
+/* CONFIRM MODAL */
+.confirm-overlay{position:fixed;inset:0;background:rgba(0,0,0,.75);display:flex;align-items:flex-end;justify-content:center;z-index:700;opacity:0;pointer-events:none;transition:opacity .18s;}
+.confirm-overlay.show{opacity:1;pointer-events:all;}
+.confirm-box{
+  background:var(--surface2);border:1px solid var(--border2);
+  border-radius:20px 20px 0 0;
+  padding:20px 20px calc(20px + var(--safe-bottom));
+  width:100%;max-width:480px;
+  transform:translateY(20px);transition:transform .2s;text-align:center;
+}
+.confirm-overlay.show .confirm-box{transform:translateY(0);}
+.confirm-box p{font-size:15px;line-height:1.6;color:var(--text);margin-bottom:18px;}
+.confirm-box p b{color:#fff;}
+.confirm-btns{display:flex;gap:8px;}
+.confirm-ok{flex:1;padding:13px;background:var(--chip-s);color:#fff;border:none;border-radius:10px;font-size:14px;font-weight:700;font-family:inherit;cursor:pointer;}
+.confirm-cancel{flex:1;padding:13px;background:transparent;border:1px solid var(--border2);color:var(--text2);border-radius:10px;font-size:14px;font-family:inherit;cursor:pointer;}
+
+/* TOAST */
+.toast{
+  position:fixed;bottom:calc(72px + var(--safe-bottom));
+  left:50%;transform:translateX(-50%) translateY(10px);
+  background:var(--surface2);border:1px solid var(--border2);
+  border-radius:10px;padding:10px 22px;font-size:13px;
+  opacity:0;pointer-events:none;transition:all .22s;z-index:800;white-space:nowrap;
+}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+
+/* STATS BAR — replaces chips in header, shown below header */
+.stats-bar{
+  display:flex;align-items:center;
+  background:var(--surface2);border-bottom:1px solid var(--border);
+  padding:6px 10px;gap:6px;flex-shrink:0;
+}
+.stat-chip{
+  display:flex;align-items:center;gap:5px;
+  background:var(--surface3);border:1px solid var(--border);
+  border-radius:99px;padding:3px 10px;font-size:11px;font-weight:600;
+  flex:1;justify-content:center;
+}
+.dot{width:6px;height:6px;border-radius:50%;}
+.dot-a{background:var(--chip-a);}.dot-s{background:var(--chip-s);}.dot-o{background:var(--chip-o);}
+</style>
+</head>
+<body>
+
+<!-- ══════════════════════════════════════════════════
+     PROJECT SCREEN
+══════════════════════════════════════════════════ -->
+<div id="project-screen">
+  <div class="ps-header">
+    <div class="ps-logo">ĐẤT NỀN <span>MANAGER</span></div>
+    <div class="ps-hgap"></div>
+    <div class="ps-tagline">Quản lý mặt bằng đất nền</div>
+  </div>
+  <div class="ps-body">
+    <div class="ps-top">
+      <div class="ps-title">Danh sách <span>dự án</span></div>
+      <button class="btn-new-proj" id="btn-new-proj">＋ Tạo dự án mới</button>
+    </div>
+    <div class="proj-grid" id="proj-grid"></div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════
+     MODAL TẠO / ĐỔI TÊN DỰ ÁN
+══════════════════════════════════════════════════ -->
+<div class="overlay" id="proj-overlay">
+  <div class="modal">
+    <h3 id="proj-modal-title">🏗 Tạo dự án mới</h3>
+    <label>Tên dự án *</label>
+    <input id="proj-name-input" type="text" placeholder="VD: Khu dân cư Phú Mỹ, Dự án A…" autocomplete="off"/>
+    <div class="modal-acts">
+      <button class="m-cancel" id="proj-modal-cancel">Hủy</button>
+      <button class="m-ok" id="proj-modal-ok">Lưu</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════
+     APP SCREEN (editor)
+══════════════════════════════════════════════════ -->
+<div id="app-screen">
+  <!-- HEADER -->
+  <header>
+    <button class="btn-back" id="btn-back">← Dự án</button>
+    <div class="logo">ĐẤT NỀN <span>MGR</span></div>
+    <div class="proj-name-badge" id="proj-name-badge">—</div>
+    <div class="hgap"></div>
+    <div class="mode-badge" id="mode-badge">XEM</div>
+  </header>
+
+  <!-- STATS BAR -->
+  <div class="stats-bar">
+    <div class="stat-chip"><div class="dot dot-a"></div><span id="h-a">0 Còn</span></div>
+    <div class="stat-chip"><div class="dot dot-s"></div><span id="h-s">0 Bán</span></div>
+    <div class="stat-chip"><div class="dot dot-o"></div><span id="h-o">0 Dừng</span></div>
+  </div>
+
+  <!-- WORKSPACE (canvas full screen) -->
+  <div class="workspace">
+    <div class="canvas-panel" id="canvas-panel">
+      <div class="upload-zone" id="upload-zone">
+        <div class="uz-icon">🗺</div>
+        <div class="uz-title">Chưa có mặt bằng</div>
+        <div class="uz-sub">Nhấn để chọn ảnh JPG/PNG mặt bằng<br>rồi vẽ vùng khoanh từng lô</div>
+        <label class="uz-btn">Chọn ảnh<input type="file" accept="image/*" id="fi2" style="display:none"/></label>
+      </div>
+      <div id="drawing-root">
+        <img id="bg-image" src="" alt="Mặt bằng" crossorigin="anonymous"/>
+        <svg id="overlay-svg" xmlns="http://www.w3.org/2000/svg">
+          <defs><style>
+            .zr.available{fill:rgba(0,0,0,0);}
+            .zr.sold{fill:rgba(180,20,20,0.86);}
+            .zr.off{fill:rgba(192,192,192,0.88);}
+          </style></defs>
+          <rect id="drag-preview" x="0" y="0" width="0" height="0"/>
+          <polyline id="poly-line" points=""/>
+          <line id="poly-cursor-line" x1="0" y1="0" x2="0" y2="0"/>
+        </svg>
+        <div class="poly-hint" id="poly-hint">Chạm để thêm điểm · Chạm 2x hoặc điểm đầu để hoàn thành</div>
+        <div id="snap-indicator">🧲 SNAP</div>
+      </div>
+      <!-- ZOOM CONTROLS -->
+      <div class="zoom-ctrl" id="zoom-ctrl" style="display:none">
+        <button class="zoom-btn" id="btn-zoom-in">+</button>
+        <div class="zoom-lbl" id="zoom-lbl">100%</div>
+        <button class="zoom-btn" id="btn-zoom-out">−</button>
+        <button class="zoom-btn zoom-fit" id="btn-zoom-fit">⊡</button>
+      </div>
+    </div>
+
+    <!-- BOTTOM SHEET — lot list -->
+    <aside class="right-panel" id="right-panel">
+      <div class="rp-drag-handle" id="rp-drag-handle">
+        <div class="rp-drag-pill"></div>
+      </div>
+      <div class="rp-head">
+        <div class="rp-head-top">
+          <h2>Danh sách lô</h2>
+          <span class="rp-cnt-inline" id="rp-cnt">0 lô</span>
+          <button class="exp-btn" id="btn-export" style="padding:4px 10px;font-size:10px;">⬇ JSON</button>
+        </div>
+        <input class="srch" id="srch" type="text" placeholder="Tìm mã lô…"/>
+        <div class="ftabs">
+          <button class="ftab on" data-f="all">Tất cả</button>
+          <button class="ftab" data-f="available">Còn hàng</button>
+          <button class="ftab" data-f="sold">Đã bán</button>
+          <button class="ftab" data-f="off">Ngừng bán</button>
+        </div>
+      </div>
+      <div class="legend">
+        <div class="leg"><div class="leg-box available"></div>Còn hàng</div>
+        <div class="leg"><div class="leg-box sold"></div>Đã bán</div>
+        <div class="leg"><div class="leg-box off"></div>Ngừng bán</div>
+      </div>
+      <div class="lot-list" id="lot-list"></div>
+    </aside>
+  </div>
+
+  <!-- BOTTOM TOOLBAR -->
+  <div class="toolbar">
+    <label class="tb" style="cursor:pointer">
+      <span class="tb-icon">🖼</span>Tải ảnh
+      <input type="file" accept="image/*" id="fi" style="display:none"/>
+    </label>
+    <div class="tbsep tb"></div>
+    <button class="tb" id="btn-draw-rect"><span class="tb-icon">⬜</span>Chữ nhật</button>
+    <button class="tb" id="btn-draw-poly"><span class="tb-icon">🔷</span>Đa giác</button>
+    <button class="tb" id="btn-snap-toggle"><span class="tb-icon">🧲</span>Snap</button>
+    <button class="tb" id="btn-edit-mode"><span class="tb-icon">✏️</span>Chỉnh</button>
+    <div class="tbsep tb"></div>
+    <button class="tb" id="btn-vis-toggle" onclick="cycleVis()"><span class="tb-icon" id="vis-icon">👁</span><span id="vis-lbl">Tất cả</span></button>
+    <div class="tbsep tb"></div>
+    <button class="tb green" id="btn-export-img"><span class="tb-icon">💾</span>Lưu ảnh</button>
+    <div class="tbsep tb"></div>
+    <button class="tb" id="btn-save-file" style="color:#63b3ed"><span class="tb-icon">📁</span>Lưu file</button>
+    <button class="tb" id="btn-load-file" style="color:#63b3ed"><span class="tb-icon">📂</span>Mở file</button>
+    <div class="tbsep tb"></div>
+    <button class="tb red" id="btn-clear"><span class="tb-icon">🗑</span>Xóa</button>
+  </div>
+</div>
+
+<!-- MODAL ĐẶT MÃ LÔ -->
+<div class="overlay" id="zone-overlay">
+  <div class="modal">
+    <h3>📍 Đặt mã lô đất</h3>
+    <div id="ai-detect-status" style="font-size:11px;color:#63b3ed;margin-bottom:8px;min-height:16px;display:flex;align-items:center;gap:6px;"></div>
+    <label>Mã lô *</label>
+    <input id="m-id" type="text" placeholder="VD: LK08.21, A12, B05…" autocomplete="off"/>
+    <div class="modal-acts">
+      <button class="m-cancel" id="m-cancel">Hủy</button>
+      <button class="m-ok" id="m-ok">Lưu lô</button>
+    </div>
+  </div>
+</div>
+
+
+
+<!-- CONFIRM MODAL -->
+<div class="confirm-overlay" id="confirm-overlay">
+  <div class="confirm-box">
+    <p id="confirm-msg"></p>
+    <div class="confirm-btns">
+      <button class="confirm-cancel" id="confirm-cancel">Hủy</button>
+      <button class="confirm-ok" id="confirm-ok">Xác nhận</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ══════════════════════════════════════════════════════
+   STORAGE HELPERS  — IndexedDB cho tất cả (zones + ảnh)
+   Không giới hạn dung lượng, hỗ trợ ảnh 12MB+
+══════════════════════════════════════════════════════ */
+const SK = 'dn_mgr_v2';
+
+/* ── IndexedDB ── */
+const DB_NAME = 'dn_mgr_db';
+const DB_VER  = 1;
+let _db = null;
+
+function openDB(){
+  if(_db) return Promise.resolve(_db);
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, DB_VER);
+    req.onupgradeneeded = e => {
+      const db = e.target.result;
+      if(!db.objectStoreNames.contains('kv')) db.createObjectStore('kv');
+    };
+    req.onsuccess = e => { _db = e.target.result; resolve(_db); };
+    req.onerror   = e => reject(e.target.error);
+  });
+}
+
+function dbSet(key, value){
+  return openDB().then(db => new Promise((resolve, reject) => {
+    const tx  = db.transaction('kv', 'readwrite');
+    const req = tx.objectStore('kv').put(value, key);
+    tx.oncomplete = () => resolve();
+    tx.onerror    = () => reject(tx.error);
+  }));
+}
+
+function dbGet(key){
+  return openDB().then(db => new Promise((resolve, reject) => {
+    const tx  = db.transaction('kv', 'readonly');
+    const req = tx.objectStore('kv').get(key);
+    req.onsuccess = () => resolve(req.result !== undefined ? req.result : null);
+    req.onerror   = () => reject(req.error);
+  }));
+}
+
+function dbDel(key){
+  return openDB().then(db => new Promise((resolve, reject) => {
+    const tx = db.transaction('kv', 'readwrite');
+    tx.objectStore('kv').delete(key);
+    tx.oncomplete = () => resolve();
+    tx.onerror    = () => reject(tx.error);
+  }));
+}
+
+/* ── Projects list (nhỏ, dùng localStorage cho nhanh) ── */
+function getProjects(){
+  try{ return JSON.parse(localStorage.getItem(SK+'_projects') || '[]'); }
+  catch(e){ return []; }
+}
+function saveProjects(list){
+  try{ localStorage.setItem(SK+'_projects', JSON.stringify(list)); }
+  catch(e){ console.warn('saveProjects fail', e); }
+}
+
+/* ── Project data: zones + img lưu trong IDB ── */
+async function getProjectData(pid){
+  try{
+    const zones = await dbGet(SK+'_z_'+pid) || [];
+    const img   = await dbGet(SK+'_i_'+pid) || null;
+    return { zones, img };
+  } catch(e){
+    console.warn('getProjectData error', e);
+    return { zones: [], img: null };
+  }
+}
+
+async function saveProjectData(pid, zones, img){
+  try{
+    await dbSet(SK+'_z_'+pid, zones);
+    if(img) await dbSet(SK+'_i_'+pid, img);
+    else    await dbDel(SK+'_i_'+pid).catch(()=>{});
+  } catch(e){
+    console.warn('saveProjectData error', e);
+    toast('⚠️ Lỗi lưu dữ liệu!');
+  }
+}
+
+async function deleteProjectData(pid){
+  await dbDel(SK+'_z_'+pid).catch(()=>{});
+  await dbDel(SK+'_i_'+pid).catch(()=>{});
+}
+
+/* ══════════════════════════════════════════════════════
+   PROJECT SCREEN
+══════════════════════════════════════════════════════ */
+let projects = [];
+let editingProjId = null; // null = tạo mới, string = đổi tên
+
+async function renderProjectScreen(){
+  projects = getProjects();
+  const grid = document.getElementById('proj-grid');
+
+  if(!projects.length){
+    grid.innerHTML = `<div class="ps-empty">
+      <div class="ps-empty-icon">🏗</div>
+      <div class="ps-empty-title">Chưa có dự án nào</div>
+      <div class="ps-empty-sub">Bấm "Tạo dự án mới" để bắt đầu<br>quản lý mặt bằng cho từng dự án</div>
+    </div>`;
+    return;
+  }
+
+  // Load tất cả data song song (await Promise.all)
+  const allData = await Promise.all(projects.map(p => getProjectData(p.id)));
+
+  grid.innerHTML = projects.map((p, i) => {
+    const data  = allData[i];
+    const stats = (data.zones||[]).reduce((a,z)=>{a[z.status]=(a[z.status]||0)+1;return a;},{});
+    const thumbHtml = data.img
+      ? `<img src="${data.img}" alt=""/><div class="proj-thumb-overlay"></div>`
+      : `<div class="proj-thumb-empty">🗺</div>`;
+    return `
+    <div class="proj-card" data-pid="${p.id}">
+      <div class="proj-thumb">${thumbHtml}</div>
+      <div class="proj-info">
+        <div class="proj-name" title="${p.name}">${p.name}</div>
+        <div class="proj-meta">
+          <div class="proj-stat"><div class="proj-dot" style="background:var(--chip-a)"></div>${stats.available||0} còn hàng</div>
+          <div class="proj-stat"><div class="proj-dot" style="background:var(--chip-s)"></div>${stats.sold||0} đã bán</div>
+          <div class="proj-stat"><div class="proj-dot" style="background:var(--chip-o)"></div>${stats.off||0} ngừng</div>
+        </div>
+      </div>
+      <div class="proj-actions">
+        <button class="proj-btn open" data-open="${p.id}">🗺 Mở</button>
+        <button class="proj-btn" data-rename="${p.id}">✏️ Đổi tên</button>
+        <button class="proj-btn del" data-delproj="${p.id}">🗑 Xóa</button>
+      </div>
+    </div>`;
+  }).join('');
+
+  // events
+  grid.querySelectorAll('[data-open]').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();openProject(b.dataset.open);}));
+  grid.querySelectorAll('[data-rename]').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();startRenameProject(b.dataset.rename);}));
+  grid.querySelectorAll('[data-delproj]').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();deleteProject(b.dataset.delproj);}));
+  grid.querySelectorAll('.proj-card').forEach(c=>{
+    c.addEventListener('click',()=>openProject(c.dataset.pid));
+  });
+}
+
+/* Tạo mới */
+document.getElementById('btn-new-proj').addEventListener('click',()=>{
+  editingProjId = null;
+  document.getElementById('proj-modal-title').textContent = '🏗 Tạo dự án mới';
+  document.getElementById('proj-name-input').value = '';
+  document.getElementById('proj-overlay').classList.add('show');
+  setTimeout(()=>document.getElementById('proj-name-input').focus(),50);
+});
+
+function startRenameProject(pid){
+  const p = projects.find(x=>x.id===pid);
+  if(!p) return;
+  editingProjId = pid;
+  document.getElementById('proj-modal-title').textContent = '✏️ Đổi tên dự án';
+  document.getElementById('proj-name-input').value = p.name;
+  document.getElementById('proj-overlay').classList.add('show');
+  setTimeout(()=>document.getElementById('proj-name-input').select(),50);
+}
+
+document.getElementById('proj-modal-cancel').addEventListener('click',()=>{
+  document.getElementById('proj-overlay').classList.remove('show');
+});
+document.getElementById('proj-overlay').addEventListener('click',e=>{
+  if(e.target===e.currentTarget) document.getElementById('proj-overlay').classList.remove('show');
+});
+document.getElementById('proj-modal-ok').addEventListener('click', saveProjectModal);
+document.getElementById('proj-overlay').addEventListener('keydown',e=>{
+  if(e.key==='Enter') saveProjectModal();
+  if(e.key==='Escape') document.getElementById('proj-overlay').classList.remove('show');
+});
+
+function saveProjectModal(){
+  const name = document.getElementById('proj-name-input').value.trim();
+  if(!name){ document.getElementById('proj-name-input').focus(); return; }
+  const list = getProjects();
+  if(editingProjId){
+    const p = list.find(x=>x.id===editingProjId);
+    if(p){ p.name=name; saveProjects(list); }
+    toast(`✓ Đã đổi tên thành "${name}"`);
+  } else {
+    const id = 'proj_'+Date.now();
+    list.push({id, name, createdAt: Date.now()});
+    saveProjects(list);
+    toast(`✓ Đã tạo dự án "${name}"`);
+  }
+  document.getElementById('proj-overlay').classList.remove('show');
+  renderProjectScreen();
+}
+
+function deleteProject(pid){
+  const p = getProjects().find(x=>x.id===pid);
+  if(!p) return;
+  showConfirm(`Xóa dự án <b>${p.name}</b>?<br><small style="color:var(--text3)">Toàn bộ dữ liệu lô và ảnh sẽ bị xóa.</small>`, async ()=>{
+    const list = getProjects().filter(x=>x.id!==pid);
+    saveProjects(list);
+    await deleteProjectData(pid).catch(()=>{});
+    renderProjectScreen();
+    toast(`🗑 Đã xóa dự án "${p.name}"`);
+  });
+}
+
+/* ══════════════════════════════════════════════════════
+   OPEN PROJECT → SWITCH TO EDITOR
+══════════════════════════════════════════════════════ */
+let currentProjId = null;
+let zones   = [];
+let imgSrc  = null;
+
+async function openProject(pid){
+  currentProjId = pid;
+  const p = getProjects().find(x=>x.id===pid);
+  document.getElementById('proj-name-badge').textContent = p ? p.name : pid;
+
+  // Load data (async vì IDB)
+  const data = await getProjectData(pid);
+  zones  = data.zones || [];
+  imgSrc = data.img   || null;
+
+  // Reset editor state
+  drawMode   = 'view';
+  visMode    = 'all';
+  filterMode = 'all';
+  searchQ    = '';
+  selId      = null;
+  polyPts    = [];
+  setDrawMode('view');
+  setVis('all');
+  document.querySelectorAll('.ftab').forEach(t=>{t.classList.toggle('on',t.dataset.f==='all');});
+
+  // Switch screens
+  document.getElementById('project-screen').classList.add('hide');
+  document.getElementById('app-screen').classList.add('show');
+
+  // Load image & render
+  if(imgSrc){
+    loadImg(imgSrc);
+  } else {
+    document.getElementById('drawing-root').style.display='none';
+    document.getElementById('upload-zone').style.display='flex';
+  }
+  renderList();
+  updateStats();
+}
+
+document.getElementById('btn-back').addEventListener('click',()=>{
+  document.getElementById('app-screen').classList.remove('show');
+  document.getElementById('project-screen').classList.remove('hide');
+  currentProjId = null;
+  if(window._zoomReset) window._zoomReset();
+  renderProjectScreen();
+});
+
+/* ══════════════════════════════════════════════════════
+   PERSIST (per project)
+══════════════════════════════════════════════════════ */
+function persist(){
+  if(!currentProjId) return;
+  saveProjectData(currentProjId, zones, imgSrc).catch(e=>console.warn('persist err',e));
+}
+
+/* ══════════════════════════════════════════════════════
+   IMAGE
+══════════════════════════════════════════════════════ */
+function handleFile(f){
+  if(!f||!f.type.startsWith('image/')) return;
+  const r=new FileReader();
+  r.onload=e=>{imgSrc=e.target.result;loadImg(e.target.result);persist();toast('✓ Ảnh tải xong – chọn chế độ vẽ để bắt đầu khoanh lô');};
+  r.readAsDataURL(f);
+}
+function loadImg(src){
+  const el=document.getElementById('bg-image');
+  el.onload=()=>{
+    document.getElementById('drawing-root').style.display='block';
+    document.getElementById('upload-zone').style.display='none';
+    const ctrl=document.getElementById('zoom-ctrl');
+    if(ctrl) ctrl.style.display='flex';
+    renderSVG();
+    // Auto-fit after image loads
+    requestAnimationFrame(()=>{ if(window._zoomFit) window._zoomFit(false); });
+  };
+  el.src=src;
+}
+document.getElementById('fi').addEventListener('change', e=>handleFile(e.target.files[0]));
+document.getElementById('fi2').addEventListener('change',e=>handleFile(e.target.files[0]));
+
+/* ══════════════════════════════════════════════════════
+   SVG & COORDS
+══════════════════════════════════════════════════════ */
+const svgEl = document.getElementById('overlay-svg');
+const badge = document.getElementById('mode-badge');
+let drawMode='view', visMode='all', filterMode='all', searchQ='', selId=null;
+window._getDrawMode = () => drawMode;
+let dragging=false, dStart={x:0,y:0};
+let polyPts=[], polyMouseX=0, polyMouseY=0;
+
+/* ══════════════════════════════════════════════════════
+   SNAP ENGINE — Tự hút điểm vào góc/cạnh lô gần nhất
+══════════════════════════════════════════════════════ */
+let snapEnabled = true;
+const SNAP_RADIUS = 18; // pixel SVG coords — vùng hút
+
+// Nút bật/tắt snap
+const _snapBtn = document.getElementById('btn-snap-toggle');
+_snapBtn.classList.toggle('snap-on', snapEnabled);
+_snapBtn.addEventListener('click', () => {
+  snapEnabled = !snapEnabled;
+  _snapBtn.classList.toggle('snap-on', snapEnabled);
+  toast(snapEnabled ? '🧲 Snap BẬT — điểm tự hút vào góc lô' : '🧲 Snap TẮT');
+});
+
+// Thu thập tất cả snap points từ các lô đã vẽ
+function getSnapPoints(){
+  const pts = [];
+  zones.forEach(z => {
+    if(z.type === 'rect'){
+      // 4 góc + 4 điểm giữa cạnh
+      const {x,y,w,h} = z;
+      pts.push({x,y},{x:x+w,y},{x,y:y+h},{x:x+w,y:y+h},
+               {x:x+w/2,y},{x:x+w/2,y:y+h},{x,y:y+h/2},{x:x+w,y:y+h/2});
+    } else if(z.type === 'poly' && z.points){
+      z.points.trim().split(' ').forEach(ps => {
+        const [px,py] = ps.split(',').map(Number);
+        if(!isNaN(px)&&!isNaN(py)) pts.push({x:px,y:py});
+      });
+    }
+  });
+  return pts;
+}
+
+// Tìm điểm snap gần nhất trong vùng SNAP_RADIUS
+function snapPoint(raw){
+  if(!snapEnabled) return { snapped: raw, hit: false };
+  const pts = getSnapPoints();
+  let best = null, bestD = Infinity;
+  pts.forEach(p => {
+    const d = Math.hypot(p.x - raw.x, p.y - raw.y);
+    if(d < SNAP_RADIUS && d < bestD){ bestD = d; best = p; }
+  });
+  if(best){
+    showSnapIndicator(true);
+    return { snapped: best, hit: true };
+  }
+  showSnapIndicator(false);
+  return { snapped: raw, hit: false };
+}
+
+let _snapHideTimer = null;
+function showSnapIndicator(on){
+  const ind = document.getElementById('snap-indicator');
+  if(!ind) return;
+  if(on){
+    ind.classList.add('show');
+    clearTimeout(_snapHideTimer);
+    _snapHideTimer = setTimeout(()=> ind.classList.remove('show'), 600);
+  }
+}
+
+function getVB(){const im=document.getElementById('bg-image');return{w:im.naturalWidth,h:im.naturalHeight};}
+function xy(e){
+  const rect=svgEl.getBoundingClientRect();const{w,h}=getVB();
+  const sx=w/rect.width,sy=h/rect.height;
+  const cx=e.touches?e.touches[0].clientX:e.clientX;
+  const cy=e.touches?e.touches[0].clientY:e.clientY;
+  return{x:(cx-rect.left)*sx,y:(cy-rect.top)*sy};
+}
+function setVB(){const{w,h}=getVB();if(w)svgEl.setAttribute('viewBox',`0 0 ${w} ${h}`);}
+
+/* ── DRAW MODE ── */
+function setDrawMode(m){
+  cancelPoly();drawMode=m;
+  document.getElementById('btn-draw-rect').classList.toggle('on',m==='rect');
+  document.getElementById('btn-draw-poly').classList.toggle('poly-on',m==='poly');
+  svgEl.style.cursor=m==='view'?'default':'crosshair';
+  if(m==='view'){badge.textContent='XEM';badge.className='mode-badge';}
+  else if(m==='rect'){badge.textContent='CHỮ NHẬT';badge.className='mode-badge draw-rect';}
+  else if(m==='edit'){badge.textContent='CHỈNH SỬA';badge.className='mode-badge draw-rect';badge.style.borderColor='#ff4444';badge.style.color='#ff6b6b';}
+  else{badge.textContent='ĐA GIÁC';badge.className='mode-badge draw-poly';}
+  document.getElementById('poly-hint').classList.toggle('show',m==='poly');
+  document.getElementById('btn-edit-mode').classList.toggle('edit-on', m==='edit');
+  if(m!=='edit') clearEditHandles();
+}
+document.getElementById('btn-draw-rect').addEventListener('click',()=>setDrawMode(drawMode==='rect'?'view':'rect'));
+document.getElementById('btn-draw-poly').addEventListener('click',()=>setDrawMode(drawMode==='poly'?'view':'poly'));
+document.getElementById('btn-edit-mode').addEventListener('click',()=>setDrawMode(drawMode==='edit'?'view':'edit'));
+
+/* ── RECT DRAG (mouse + touch) ── */
+function setPreview(x,y,w,h){setVB();const pr=document.getElementById('drag-preview');pr.setAttribute('x',x);pr.setAttribute('y',y);pr.setAttribute('width',w);pr.setAttribute('height',h);}
+
+function startRect(e){
+  if(drawMode!=='rect') return;
+  if(e.target.classList.contains('zr')||e.target.classList.contains('poly-point')||e.target.classList.contains('edit-handle')) return;
+  const raw = xy(e);
+  const { snapped } = snapPoint(raw);
+  dragging=true; dStart=snapped; setPreview(dStart.x,dStart.y,0,0);
+}
+function moveRect(e){
+  const raw=xy(e);
+  const { snapped } = snapPoint(raw);
+  polyMouseX=snapped.x; polyMouseY=snapped.y;
+  if(drawMode==='poly') updatePolyLine();
+  if(!dragging||drawMode!=='rect') return;
+  setPreview(Math.min(dStart.x,snapped.x),Math.min(dStart.y,snapped.y),Math.abs(snapped.x-dStart.x),Math.abs(snapped.y-dStart.y));
+}
+function endRect(e){
+  if(!dragging||drawMode!=='rect') return;
+  dragging=false;
+  const raw=xy(e);
+  const { snapped: c } = snapPoint(raw);
+  const rx=Math.min(dStart.x,c.x),ry=Math.min(dStart.y,c.y),rw=Math.abs(c.x-dStart.x),rh=Math.abs(c.y-dStart.y);
+  setPreview(0,0,0,0);
+  if(rw<8||rh<8) return;
+  pendingZ={type:'rect',x:rx,y:ry,w:rw,h:rh}; openZoneModal();
+}
+
+/* Mouse */
+svgEl.addEventListener('mousedown',e=>{if(e.button!==0)return; startRect(e); e.preventDefault();});
+svgEl.addEventListener('mousemove',e=>moveRect(e));
+svgEl.addEventListener('mouseup',  e=>endRect(e));
+svgEl.addEventListener('mouseleave',()=>{if(dragging){dragging=false;setPreview(0,0,0,0);}});
+
+/* Touch — chỉ 1 ngón, không can thiệp pinch zoom */
+svgEl.addEventListener('touchstart',e=>{
+  if(drawMode!=='rect'&&drawMode!=='poly') return;
+  if(e.touches.length!==1) return;
+  e.preventDefault();
+  startRect(e);
+},{passive:false});
+
+svgEl.addEventListener('touchmove',e=>{
+  if(drawMode!=='rect') return;
+  if(e.touches.length!==1) return;
+  e.preventDefault();
+  moveRect(e);
+},{passive:false});
+
+svgEl.addEventListener('touchend',e=>{
+  if(drawMode!=='rect') return;
+  e.preventDefault();
+  // touchend không có e.touches[0] → dùng changedTouches
+  const fakeE = {touches:[e.changedTouches[0]]};
+  endRect(fakeE);
+},{passive:false});
+
+/* ── POLYGON ── */
+function updatePolyLine(){
+  const pl=document.getElementById('poly-line'),cl=document.getElementById('poly-cursor-line');
+  if(!polyPts.length){pl.setAttribute('points','');cl.setAttribute('x1',0);cl.setAttribute('y1',0);cl.setAttribute('x2',0);cl.setAttribute('y2',0);return;}
+  pl.setAttribute('points',polyPts.map(p=>`${p.x},${p.y}`).join(' '));
+  const last=polyPts[polyPts.length-1];
+  cl.setAttribute('x1',last.x);cl.setAttribute('y1',last.y);cl.setAttribute('x2',polyMouseX);cl.setAttribute('y2',polyMouseY);
+}
+let lastClickTime=0;
+function polyAddPoint(e){
+  if(drawMode!=='poly') return;
+  if(e.target && e.target.classList.contains('zr')) return;
+  const now=Date.now(),isDbl=(now-lastClickTime)<300; lastClickTime=now;
+  if(e.target && e.target.classList.contains('poly-point') && e.target.dataset.idx==='0'){if(polyPts.length>=3)finishPoly();return;}
+  if(isDbl){if(polyPts.length>=3)finishPoly();return;}
+  const raw=xy(e);
+  const { snapped: c } = snapPoint(raw);
+  polyPts.push({x:c.x,y:c.y});
+  const dot=document.createElementNS('http://www.w3.org/2000/svg','circle');
+  dot.setAttribute('cx',c.x);dot.setAttribute('cy',c.y);dot.setAttribute('r',polyPts.length===1?6:5);
+  dot.classList.add('poly-point');dot.dataset.idx=String(polyPts.length-1);
+  svgEl.appendChild(dot);updatePolyLine();setVB();
+}
+/* Click (desktop) */
+svgEl.addEventListener('click', e=>{ if(drawMode==='poly') polyAddPoint(e); });
+
+/* Touch (mobile) — dùng touchend để thêm điểm polygon */
+svgEl.addEventListener('touchend', e=>{
+  if(drawMode!=='poly') return;
+  if(e.changedTouches.length!==1) return;
+  e.preventDefault();
+  const t = e.changedTouches[0];
+  const fakeE = { touches:[t], clientX:t.clientX, clientY:t.clientY, target: document.elementFromPoint(t.clientX, t.clientY) };
+  polyAddPoint(fakeE);
+},{passive:false});
+
+/* Mouse move cho poly — cập nhật cursor line với snap preview */
+svgEl.addEventListener('mousemove', e=>{
+  if(drawMode!=='poly') return;
+  const raw = xy(e);
+  const { snapped } = snapPoint(raw);
+  polyMouseX = snapped.x; polyMouseY = snapped.y;
+  updatePolyLine();
+});
+function finishPoly(){if(polyPts.length<3)return;pendingZ={type:'poly',points:polyPts.map(p=>`${p.x},${p.y}`).join(' ')};cancelPolyUI();openZoneModal();}
+function cancelPoly(){cancelPolyUI();}
+function cancelPolyUI(){svgEl.querySelectorAll('.poly-point').forEach(d=>d.remove());document.getElementById('poly-line').setAttribute('points','');const cl=document.getElementById('poly-cursor-line');cl.setAttribute('x1',0);cl.setAttribute('y1',0);cl.setAttribute('x2',0);cl.setAttribute('y2',0);polyPts=[];}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(drawMode==='poly')cancelPoly();else if(drawMode!=='view')setDrawMode('view');}});
+
+/* ══════════════════════════════════════════════════════
+   EDIT MODE — kéo cả lô hoặc kéo từng góc để chỉnh vị trí
+══════════════════════════════════════════════════════ */
+let editZoneId = null;
+let editDragType = null; // 'move' | 'corner-N' | 'point-N'
+let editDragStart = null;
+let editZoneSnapshot = null;
+
+function clearEditHandles(){
+  svgEl.querySelectorAll('.edit-handle,.edit-outline').forEach(el=>el.remove());
+  editZoneId = null; editDragType = null; editDragStart = null; editZoneSnapshot = null;
+}
+
+function showEditHandles(zid){
+  clearEditHandles();
+  editZoneId = zid;
+  const z = zones.find(z=>z.id===zid); if(!z) return;
+
+  // Outline
+  const outline = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  outline.classList.add('edit-outline');
+  if(z.type==='poly') outline.setAttribute('d', makeRoundedPolyPath(z.points, 6));
+  else {
+    outline.setAttribute('d', `M${z.x+6},${z.y} L${z.x+z.w-6},${z.y} Q${z.x+z.w},${z.y} ${z.x+z.w},${z.y+6} L${z.x+z.w},${z.y+z.h-6} Q${z.x+z.w},${z.y+z.h} ${z.x+z.w-6},${z.y+z.h} L${z.x+6},${z.y+z.h} Q${z.x},${z.y+z.h} ${z.x},${z.y+z.h-6} L${z.x},${z.y+6} Q${z.x},${z.y} ${z.x+6},${z.y} Z`);
+  }
+  svgEl.appendChild(outline);
+
+  const HR = 11; // handle radius
+
+  function addHandle(type, x, y, isEdge){
+    if(isEdge){
+      const h = document.createElementNS('http://www.w3.org/2000/svg','rect');
+      h.setAttribute('x', x-HR*0.75); h.setAttribute('y', y-HR*0.75);
+      h.setAttribute('width', HR*1.5); h.setAttribute('height', HR*1.5); h.setAttribute('rx', 3);
+      h.classList.add('edit-handle','edge-mid'); h.dataset.handleType=type;
+      svgEl.appendChild(h); return h;
+    } else {
+      const h = document.createElementNS('http://www.w3.org/2000/svg','circle');
+      h.setAttribute('cx',x); h.setAttribute('cy',y); h.setAttribute('r', HR);
+      h.classList.add('edit-handle','corner'); h.dataset.handleType=type;
+      svgEl.appendChild(h); return h;
+    }
+  }
+
+  if(z.type==='rect'){
+    const {x,y,w,h} = z;
+    // Center move (vàng)
+    const mv = document.createElementNS('http://www.w3.org/2000/svg','rect');
+    mv.setAttribute('x', x+w/2-HR); mv.setAttribute('y', y+h/2-HR);
+    mv.setAttribute('width', HR*2); mv.setAttribute('height', HR*2); mv.setAttribute('rx', 4);
+    mv.classList.add('edit-handle','move-center'); mv.dataset.handleType='move';
+    svgEl.appendChild(mv);
+    // 4 góc
+    addHandle('corner-tl', x,   y);
+    addHandle('corner-tr', x+w, y);
+    addHandle('corner-bl', x,   y+h);
+    addHandle('corner-br', x+w, y+h);
+    // 4 cạnh giữa (trắng)
+    addHandle('edge-t',  x+w/2, y,     true);
+    addHandle('edge-b',  x+w/2, y+h,   true);
+    addHandle('edge-l',  x,     y+h/2, true);
+    addHandle('edge-r',  x+w,   y+h/2, true);
+  } else {
+    const pts = z.points.trim().split(' ').map(p=>p.split(',').map(Number));
+    const cx = pts.reduce((s,p)=>s+p[0],0)/pts.length;
+    const cy = pts.reduce((s,p)=>s+p[1],0)/pts.length;
+    // Center move
+    const mv = document.createElementNS('http://www.w3.org/2000/svg','rect');
+    mv.setAttribute('x', cx-HR); mv.setAttribute('y', cy-HR);
+    mv.setAttribute('width', HR*2); mv.setAttribute('height', HR*2); mv.setAttribute('rx', 4);
+    mv.classList.add('edit-handle','move-center'); mv.dataset.handleType='move';
+    svgEl.appendChild(mv);
+    // Góc điểm
+    pts.forEach(([px,py],i)=> addHandle('point-'+i, px, py));
+    // Edge midpoints giữa các cạnh
+    pts.forEach(([px,py],i)=>{
+      const [nx,ny] = pts[(i+1)%pts.length];
+      addHandle('edge-'+i, (px+nx)/2, (py+ny)/2, true);
+    });
+  }
+
+  // Bind drag events
+  svgEl.querySelectorAll('.edit-handle').forEach(h=>{
+    h.addEventListener('mousedown', e=>{ e.stopPropagation(); startEditDrag(e, h.dataset.handleType); });
+    h.addEventListener('touchstart', e=>{ e.stopPropagation(); e.preventDefault(); startEditDrag(e, h.dataset.handleType); },{passive:false});
+  });
+}
+
+function startEditDrag(e, htype){
+  editDragType = htype;
+  editDragStart = xy(e);
+  const z = zones.find(z=>z.id===editZoneId); if(!z) return;
+  // snapshot
+  if(z.type==='rect') editZoneSnapshot = {x:z.x,y:z.y,w:z.w,h:z.h};
+  else editZoneSnapshot = { pts: z.points.trim().split(' ').map(p=>p.split(',').map(Number)) };
+}
+
+function doEditDrag(e){
+  if(!editDragType || !editDragStart || !editZoneId) return;
+  const cur = xy(e);
+  const dx = cur.x - editDragStart.x, dy = cur.y - editDragStart.y;
+  const z = zones.find(z=>z.id===editZoneId); if(!z) return;
+
+  if(editDragType === 'move'){
+    if(z.type==='rect'){
+      z.x = editZoneSnapshot.x + dx; z.y = editZoneSnapshot.y + dy;
+    } else {
+      z.points = editZoneSnapshot.pts.map(([px,py])=>`${px+dx},${py+dy}`).join(' ');
+    }
+  } else if(editDragType.startsWith('corner-') && z.type==='rect'){
+    const corner = editDragType.slice(7);
+    const s = editZoneSnapshot;
+    let nx=s.x, ny=s.y, nw=s.w, nh=s.h;
+    if(corner==='tl'){ nx=s.x+dx; ny=s.y+dy; nw=s.w-dx; nh=s.h-dy; }
+    else if(corner==='tr'){ ny=s.y+dy; nw=s.w+dx; nh=s.h-dy; }
+    else if(corner==='bl'){ nx=s.x+dx; nw=s.w-dx; nh=s.h+dy; }
+    else if(corner==='br'){ nw=s.w+dx; nh=s.h+dy; }
+    if(nw>8&&nh>8){ z.x=nx; z.y=ny; z.w=nw; z.h=nh; }
+  } else if(editDragType.startsWith('edge-') && z.type==='rect'){
+    const edge = editDragType.slice(5);
+    const s = editZoneSnapshot;
+    let nx=s.x, ny=s.y, nw=s.w, nh=s.h;
+    if(edge==='t'){ ny=s.y+dy; nh=s.h-dy; }
+    else if(edge==='b'){ nh=s.h+dy; }
+    else if(edge==='l'){ nx=s.x+dx; nw=s.w-dx; }
+    else if(edge==='r'){ nw=s.w+dx; }
+    if(nw>8&&nh>8){ z.x=nx; z.y=ny; z.w=nw; z.h=nh; }
+  } else if(editDragType.startsWith('point-') && z.type==='poly'){
+    const idx = parseInt(editDragType.slice(6));
+    const pts = editZoneSnapshot.pts.map(p=>[...p]);
+    pts[idx][0] += dx; pts[idx][1] += dy;
+    z.points = pts.map(([px,py])=>`${px},${py}`).join(' ');
+  } else if(editDragType.startsWith('edge-') && z.type==='poly'){
+    // Kéo cạnh giữa 2 điểm — di chuyển cả 2 điểm đó
+    const idx = parseInt(editDragType.slice(5));
+    const pts = editZoneSnapshot.pts.map(p=>[...p]);
+    const n = pts.length;
+    const i2 = (idx+1)%n;
+    pts[idx][0]+=dx; pts[idx][1]+=dy;
+    pts[i2][0]+=dx;  pts[i2][1]+=dy;
+    z.points = pts.map(([px,py])=>`${px},${py}`).join(' ');
+  }
+
+  renderSVG();
+  showEditHandles(editZoneId);
+}
+
+function endEditDrag(){
+  if(!editDragType) return;
+  editDragType = null; editDragStart = null; editZoneSnapshot = null;
+  persist();
+}
+
+// Edit drag — mouse
+svgEl.addEventListener('mousemove', e=>{ if(editDragType) doEditDrag(e); });
+svgEl.addEventListener('mouseup',   e=>{ if(editDragType) endEditDrag(); });
+
+// Edit drag — touch
+svgEl.addEventListener('touchmove', e=>{
+  if(!editDragType) return;
+  if(e.touches.length!==1) return;
+  e.preventDefault(); doEditDrag(e);
+},{passive:false});
+svgEl.addEventListener('touchend', e=>{
+  if(!editDragType) return;
+  e.preventDefault(); endEditDrag();
+},{passive:false});
+
+// Tap zone to select in edit mode
+function handleEditTap(zid){
+  if(drawMode!=='edit') return;
+  if(editZoneId===zid){ clearEditHandles(); return; }
+  showEditHandles(zid);
+  toast(`✏️ Đang chỉnh lô ${zid} — kéo ô vàng để di chuyển, kéo góc đỏ để co giãn`);
+}
+
+/* ── ZONE MODAL ── */
+let pendingZ=null;
+let _ocrWorker = null;
+
+// Tải Tesseract worker 1 lần
+async function getOcrWorker(){
+  if(_ocrWorker) return _ocrWorker;
+  const { createWorker } = Tesseract;
+  const w = await createWorker('eng', 1, { logger: ()=>{} });
+  await w.setParameters({
+    tessedit_char_whitelist: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-_',
+    tessedit_pageseg_mode: '7'  // PSM_SINGLE_LINE — nhanh hơn và chính xác hơn cho 1 dòng
+  });
+  _ocrWorker = w;
+  return w;
+}
+
+// Crop + xoay vùng lô thành canvas để OCR
+function makeCropCanvas(deg, padding){
+  const img = document.getElementById('bg-image');
+  const natW = img.naturalWidth, natH = img.naturalHeight;
+  let bx,by,bw,bh;
+  if(pendingZ.type==='rect'){
+    bx=pendingZ.x; by=pendingZ.y; bw=pendingZ.w; bh=pendingZ.h;
+  } else {
+    const pts = pendingZ.points.trim().split(' ').map(p=>p.split(',').map(Number));
+    const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]);
+    bx=Math.min(...xs); by=Math.min(...ys);
+    bw=Math.max(...xs)-bx; bh=Math.max(...ys)-by;
+  }
+  // Padding lớn (40%) để chữ nghiêng không bị cắt mất
+  const pad = Math.max(bw, bh) * (padding || 0.40);
+  bx=Math.max(0, bx-pad); by=Math.max(0, by-pad);
+  bw=Math.min(natW-bx, bw+pad*2); bh=Math.min(natH-by, bh+pad*2);
+  const scale = 2;
+  const sw = Math.round(bw*scale), sh = Math.round(bh*scale);
+  const rad = deg * Math.PI / 180;
+  const rotated = deg===90||deg===270;
+  const cw = rotated ? sh : sw, ch = rotated ? sw : sh;
+  const cv = document.createElement('canvas');
+  cv.width = cw; cv.height = ch;
+  const ctx = cv.getContext('2d');
+  // Nền trắng giúp OCR tốt hơn
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0,0,cw,ch);
+  ctx.filter = 'contrast(2.0) brightness(1.2) grayscale(1)';
+  ctx.save();
+  ctx.translate(cw/2, ch/2);
+  ctx.rotate(rad);
+  ctx.drawImage(img, bx, by, bw, bh, -sw/2, -sh/2, sw, sh);
+  ctx.restore();
+  return cv;
+}
+
+// Pattern nhận diện mã lô
+function extractLotCode(rawText){
+  // Chuẩn hóa: O→0, I/l→1 (lỗi OCR phổ biến)
+  const t = rawText.toUpperCase()
+    .replace(/\bO\b/g,'0')
+    .replace(/(?<=[A-Z])O(?=\d)|(?<=\d)O(?=[A-Z\d])/g,'0')
+    .replace(/[^A-Z0-9.\-\n ]/g,' ')
+    .replace(/\s+/g,' ').trim();
+  const patterns = [
+    /LK\d{1,2}[.\-]\d{1,2}/,          // LK16.16, LK05.07
+    /[A-Z]{1,3}\d{1,2}[.\-]\d{1,2}/,  // AB05.07
+    /[A-Z]{1,3}\d{2,4}/,               // A12, LK09
+    /\d{2,3}[A-Z]+\d{1,3}/,            // 09LK24
+  ];
+  for(const re of patterns){
+    const m = t.match(re);
+    if(m) return m[0].replace('-','.');
+  }
+  const tokens = t.split(/[\s,;:]+/);
+  const cands = tokens.filter(x=>/[A-Z]/.test(x)&&/\d/.test(x)&&x.length>=3&&x.length<=12);
+  return cands.length ? cands.sort((a,b)=>b.length-a.length)[0] : null;
+}
+
+// Nhận diện mã lô — thử 8 góc xoay, miễn phí, offline
+async function detectLotIdFromImage(){
+  const statusEl = document.getElementById('ai-detect-status');
+  if(!imgSrc || !pendingZ){ statusEl.textContent=''; return; }
+  statusEl.innerHTML = '⏳ Đang tải OCR…';
+  try{
+    const worker = await getOcrWorker();
+    statusEl.innerHTML = '🔍 Đang nhận diện…';
+    // Thử 8 góc: 0, 45, 90, 135, 180, 225, 270, 315
+    const angles = [0, 90, 270, 45, 135, 180, 225, 315];
+    let bestCode = null;
+    for(const deg of angles){
+      const cv = makeCropCanvas(deg, 0.40);
+      const { data } = await worker.recognize(cv);
+      const code = extractLotCode(data.text);
+      if(code){ bestCode = code; break; }
+    }
+    if(bestCode){
+      document.getElementById('m-id').value = bestCode;
+      statusEl.innerHTML = `✅ Nhận diện: <b style="color:#4ade80">${bestCode}</b> <span style="color:var(--text3);font-size:10px">(có thể sửa)</span>`;
+    } else {
+      statusEl.innerHTML = '⚠️ Không đọc được — nhập thủ công';
+    }
+  } catch(err){
+    console.warn('OCR err', err);
+    statusEl.innerHTML = '⚠️ Lỗi OCR — nhập thủ công';
+  }
+}
+
+function openZoneModal(){
+  document.getElementById('m-id').value = nextId();
+  document.getElementById('ai-detect-status').textContent = '';
+  document.getElementById('zone-overlay').classList.add('show');
+  setTimeout(()=>document.getElementById('m-id').select(),40);
+  // Chạy AI nhận diện song song
+  detectLotIdFromImage();
+}
+function closeZoneModal(){document.getElementById('zone-overlay').classList.remove('show');pendingZ=null;}
+function nextId(){const ids=zones.map(z=>z.id);for(let i=1;i<999;i++){const id='L'+String(i).padStart(2,'0');if(!ids.includes(id))return id;}return '';}
+document.getElementById('m-cancel').addEventListener('click',closeZoneModal);
+document.getElementById('zone-overlay').addEventListener('click',e=>{if(e.target===e.currentTarget)closeZoneModal();});
+document.getElementById('m-ok').addEventListener('click',saveZone);
+document.getElementById('zone-overlay').addEventListener('keydown',e=>{if(e.key==='Enter')saveZone();if(e.key==='Escape')closeZoneModal();});
+function saveZone(){
+  const id=document.getElementById('m-id').value.trim().toUpperCase();
+  if(!id){document.getElementById('m-id').focus();return;}
+  if(zones.find(z=>z.id===id)){toast('⚠️ Mã lô đã tồn tại');document.getElementById('m-id').select();return;}
+  // Mặc định sold (đỏ), lô mới lên đầu danh sách
+  zones.unshift({...pendingZ, id, status:'sold'});
+  persist();closeZoneModal();renderSVG();renderList();updateStats();
+  toast(`✓ Đã thêm lô ${id} — kéo chỉnh vị trí nếu cần`);
+  // Vào edit mode và hiện handles ngay để căn chỉnh
+  setDrawMode('edit');
+  showEditHandles(id);
+}
+
+/* ── ROUNDED POLY HELPER ── */
+function makeRoundedPolyPath(pointsStr, r){
+  const pts = pointsStr.trim().split(' ').map(p=>p.split(',').map(Number));
+  const n = pts.length;
+  if(n < 3) return '';
+  r = r || 6;
+  let d = '';
+  for(let i=0;i<n;i++){
+    const prev = pts[(i-1+n)%n];
+    const cur  = pts[i];
+    const next = pts[(i+1)%n];
+    // vectors
+    const dx1=cur[0]-prev[0], dy1=cur[1]-prev[1];
+    const dx2=next[0]-cur[0], dy2=next[1]-cur[1];
+    const len1=Math.hypot(dx1,dy1)||1, len2=Math.hypot(dx2,dy2)||1;
+    const rr = Math.min(r, len1/2, len2/2);
+    // points rr away from corner along each edge
+    const p1x=cur[0]-dx1/len1*rr, p1y=cur[1]-dy1/len1*rr;
+    const p2x=cur[0]+dx2/len2*rr, p2y=cur[1]+dy2/len2*rr;
+    if(i===0) d += `M${p1x},${p1y}`;
+    else d += `L${p1x},${p1y}`;
+    d += `Q${cur[0]},${cur[1]} ${p2x},${p2y}`;
+  }
+  d += 'Z';
+  return d;
+}
+
+/* ── RENDER SVG ── */
+function renderSVG(){
+  setVB();svgEl.querySelectorAll('.zg').forEach(el=>el.remove());
+  zones.forEach(z=>{
+    if(visMode!=='all'&&visMode!==z.status)return;
+    const g=document.createElementNS('http://www.w3.org/2000/svg','g');g.classList.add('zg');
+    let shape;
+    if(z.type==='poly'){
+      shape=document.createElementNS('http://www.w3.org/2000/svg','path');
+      shape.setAttribute('d', makeRoundedPolyPath(z.points, 6));
+    } else {
+      shape=document.createElementNS('http://www.w3.org/2000/svg','rect');
+      shape.setAttribute('x',z.x);shape.setAttribute('y',z.y);
+      shape.setAttribute('width',z.w);shape.setAttribute('height',z.h);
+      shape.setAttribute('rx','6');
+    }
+    shape.classList.add('zr',z.status);shape.dataset.id=z.id;
+    // Chỉ cho edit tap — KHÔNG đổi trạng thái khi chạm trên canvas
+    shape.addEventListener('click',e=>{
+      e.stopPropagation();
+      if(drawMode==='edit'){ handleEditTap(z.id); return; }
+    });
+    g.appendChild(shape);svgEl.appendChild(g);
+  });
+}
+
+/* ── STATUS ── */
+function cycleStatus(id){const z=zones.find(z=>z.id===id);if(!z)return;const next={available:'sold',sold:'off',off:'available'};z.status=next[z.status];persist();renderSVG();renderList();updateStats();const lbl={available:'Còn hàng',sold:'Đã bán',off:'Ngừng bán'};toast(`${id} → ${lbl[z.status]}`);}
+function setStatus(id,st){const z=zones.find(z=>z.id===id);if(!z||z.status===st)return;z.status=st;persist();renderSVG();renderList();updateStats();const lbl={available:'Còn hàng',sold:'Đã bán',off:'Ngừng bán'};toast(`${id} → ${lbl[st]}`);}
+function delZone(id){showConfirm(`Xóa lô <b>${id}</b> khỏi danh sách?`,()=>{zones=zones.filter(z=>z.id!==id);persist();renderSVG();renderList();updateStats();toast(`🗑 Đã xóa lô ${id}`);});}
+
+/* ── RENDER LIST ── */
+function renderList(){
+  const el=document.getElementById('lot-list'),q=searchQ.toLowerCase();
+  const list=zones.filter(z=>z.id.toLowerCase().includes(q)&&(filterMode==='all'||filterMode===z.status));
+  if(!list.length){el.innerHTML=`<div class="empty">${zones.length===0?'Chưa có lô nào.<br>Upload ảnh &amp; vẽ vùng để bắt đầu.':'Không tìm thấy lô phù hợp.'}</div>`;document.getElementById('rp-cnt').textContent=`0 / ${zones.length} lô`;return;}
+  el.innerHTML=list.map(z=>`<div class="lcard${selId===z.id?' sel':''}" data-id="${z.id}"><div class="lcard-top"><div class="lcard-left"><div class="cdot ${z.status}"></div><span class="cid">${z.id}</span><span style="font-size:10px;color:var(--text3);margin-left:2px">${z.type==='poly'?'⬡':'⬜'}</span></div><button class="cdel" data-del="${z.id}">✕</button></div><div class="status-btns"><button class="sbtn${z.status==='available'?' cur-available':''}" data-id="${z.id}" data-st="available">Còn hàng</button><button class="sbtn${z.status==='sold'?' cur-sold':''}" data-id="${z.id}" data-st="sold">Đã bán</button><button class="sbtn${z.status==='off'?' cur-off':''}" data-id="${z.id}" data-st="off">Ngừng bán</button></div></div>`).join('');
+  el.querySelectorAll('[data-del]').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();delZone(b.dataset.del);}));
+  el.querySelectorAll('[data-st]').forEach(b=>b.addEventListener('click',e=>{e.stopPropagation();setStatus(b.dataset.id,b.dataset.st);}));
+  el.querySelectorAll('.lcard').forEach(c=>c.addEventListener('click',()=>highlightZone(c.dataset.id)));
+  document.getElementById('rp-cnt').textContent=`${list.length} / ${zones.length} lô`;
+}
+function highlightZone(id){
+  selId=id;renderList();
+  const s=svgEl.querySelector(`.zr[data-id="${id}"]`);if(!s)return;
+  s.style.filter='brightness(1.8) drop-shadow(0 0 12px rgba(240,165,0,1))';
+  const z=zones.find(z=>z.id===id);
+  if(z){const im=document.getElementById('bg-image');const p=document.getElementById('canvas-panel');const sx=im.offsetWidth/im.naturalWidth,sy=im.offsetHeight/im.naturalHeight;let cx,cy;if(z.type==='poly'){const pts=z.points.split(' ').map(p=>p.split(',').map(Number));cx=pts.reduce((a,p)=>a+p[0],0)/pts.length;cy=pts.reduce((a,p)=>a+p[1],0)/pts.length;}else{cx=z.x+z.w/2;cy=z.y+z.h/2;}p.scrollTo({left:cx*sx-p.offsetWidth/2,top:cy*sy-p.offsetHeight/2,behavior:'smooth'});}
+  setTimeout(()=>{s.style.filter='';selId=null;renderList();},1600);
+}
+
+/* ── STATS ── */
+function updateStats(){const s=zones.reduce((a,z)=>{a[z.status]=(a[z.status]||0)+1;return a;},{});document.getElementById('h-a').textContent=`${s.available||0} Còn`;document.getElementById('h-s').textContent=`${s.sold||0} Bán`;document.getElementById('h-o').textContent=`${s.off||0} Dừng`;}
+
+/* ── FILTERS ── */
+document.getElementById('srch').addEventListener('input',e=>{searchQ=e.target.value;renderList();});
+document.querySelectorAll('.ftab').forEach(t=>t.addEventListener('click',()=>{document.querySelectorAll('.ftab').forEach(x=>x.classList.remove('on'));t.classList.add('on');filterMode=t.dataset.f;renderList();}));
+function setVis(v){visMode=v;renderSVG();}
+const _visCycles=['all','available','sold','off'];
+const _visLabels={all:'Tất cả',available:'Còn hàng',sold:'Đã bán',off:'Ngừng bán'};
+const _visIcons={all:'👁',available:'🟢',sold:'🔴',off:'⚪'};
+function cycleVis(){
+  const idx=_visCycles.indexOf(visMode);
+  visMode=_visCycles[(idx+1)%_visCycles.length];
+  const lbl=document.getElementById('vis-lbl');
+  const ico=document.getElementById('vis-icon');
+  if(lbl) lbl.textContent=_visLabels[visMode];
+  if(ico) ico.textContent=_visIcons[visMode];
+  renderSVG();
+}
+
+/* ── CLEAR ALL ── */
+document.getElementById('btn-clear').addEventListener('click',()=>{if(!zones.length)return;showConfirm(`Xóa toàn bộ <b>${zones.length} vùng lô</b>?`,()=>{zones=[];persist();renderSVG();renderList();updateStats();toast('🗑 Đã xóa tất cả');});});
+
+/* ── EXPORT JSON ── */
+document.getElementById('btn-export').addEventListener('click',()=>{const blob=new Blob([JSON.stringify(zones.map(({id,status})=>({id,status})),null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='dat-nen.json';a.click();toast('⬇ Đã xuất JSON');});
+
+/* ── EXPORT IMAGE ── */
+document.getElementById('btn-export-img').addEventListener('click',()=>{
+  if(!imgSrc){toast('⚠️ Chưa có ảnh mặt bằng');return;}
+  toast('⏳ Đang tạo ảnh…');
+  const freshImg=new Image();
+  freshImg.onload=function(){
+    const W=freshImg.naturalWidth,H=freshImg.naturalHeight;
+    const canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;
+    const ctx=canvas.getContext('2d');ctx.drawImage(freshImg,0,0,W,H);
+    zones.forEach(z=>{
+      if(z.status==='available')return;
+      ctx.fillStyle=z.status==='sold'?'rgba(180,20,20,0.86)':'rgba(192,192,192,0.88)';
+      ctx.strokeStyle=z.status==='sold'?'#b01010':'#a0a0a0';ctx.lineWidth=2;
+      if(z.type==='poly'){
+        // Vẽ poly với bo cạnh (rounded)
+        const pts=z.points.trim().split(' ').map(p=>{const[x,y]=p.split(',');return[parseFloat(x),parseFloat(y)];});
+        const n=pts.length; const r=6;
+        ctx.beginPath();
+        for(let i=0;i<n;i++){
+          const prev=pts[(i-1+n)%n],cur=pts[i],next=pts[(i+1)%n];
+          const dx1=cur[0]-prev[0],dy1=cur[1]-prev[1];
+          const dx2=next[0]-cur[0],dy2=next[1]-cur[1];
+          const len1=Math.hypot(dx1,dy1)||1,len2=Math.hypot(dx2,dy2)||1;
+          const rr=Math.min(r,len1/2,len2/2);
+          const p1x=cur[0]-dx1/len1*rr,p1y=cur[1]-dy1/len1*rr;
+          const p2x=cur[0]+dx2/len2*rr,p2y=cur[1]+dy2/len2*rr;
+          if(i===0)ctx.moveTo(p1x,p1y);else ctx.lineTo(p1x,p1y);
+          ctx.quadraticCurveTo(cur[0],cur[1],p2x,p2y);
+        }
+        ctx.closePath();
+      } else {
+        ctx.beginPath();
+        if(ctx.roundRect)ctx.roundRect(z.x,z.y,z.w,z.h,6);else ctx.rect(z.x,z.y,z.w,z.h);
+      }
+      ctx.fill();ctx.stroke();
+    });
+    // Dùng JPEG quality 0.88 — giảm từ ~100MB xuống còn ~5-12MB
+    const quality = 0.88;
+    try{
+      canvas.toBlob(blob=>{
+        if(!blob){toast('⚠️ Không thể tạo ảnh');return;}
+        const sizeMB=(blob.size/1024/1024).toFixed(1);
+        const url=URL.createObjectURL(blob);
+        const a=document.createElement('a');a.href=url;a.download='mat-bang.jpg';
+        document.body.appendChild(a);a.click();
+        setTimeout(()=>{URL.revokeObjectURL(url);document.body.removeChild(a);},1000);
+        toast(`💾 Đã lưu ảnh JPEG (~${sizeMB}MB)`);
+      },'image/jpeg', quality);
+    } catch(e){
+      const dataUrl=canvas.toDataURL('image/jpeg', quality);
+      const a=document.createElement('a');a.href=dataUrl;a.download='mat-bang.jpg';
+      document.body.appendChild(a);a.click();document.body.removeChild(a);toast('💾 Đã tải ảnh!');
+    }
+  };
+  freshImg.onerror=()=>toast('⚠️ Không load được ảnh');
+  freshImg.src=imgSrc;
+});
+
+/* ══════════════════════════════════════════════════════
+   CONFIRM MODAL
+══════════════════════════════════════════════════════ */
+let _cb=null;
+function showConfirm(msg,onOk){document.getElementById('confirm-msg').innerHTML=msg;_cb=onOk;document.getElementById('confirm-overlay').classList.add('show');}
+document.getElementById('confirm-cancel').addEventListener('click',()=>{document.getElementById('confirm-overlay').classList.remove('show');_cb=null;});
+document.getElementById('confirm-ok').addEventListener('click',()=>{document.getElementById('confirm-overlay').classList.remove('show');if(_cb){_cb();_cb=null;}});
+document.getElementById('confirm-overlay').addEventListener('click',e=>{if(e.target===e.currentTarget){document.getElementById('confirm-overlay').classList.remove('show');_cb=null;}});
+
+/* ══════════════════════════════════════════════════════
+   TOAST
+══════════════════════════════════════════════════════ */
+function toast(msg){const el=document.getElementById('toast');el.textContent=msg;el.classList.add('show');clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('show'),2600);}
+
+/* ══════════════════════════════════════════════════════
+   BOOT
+══════════════════════════════════════════════════════ */
+
+/* ══════════════════════════════════════════════════════
+   ZOOM & PAN
+══════════════════════════════════════════════════════ */
+(function(){
+  let scale = 1, panX = 0, panY = 0;
+  let isPanning = false, panStart = {x:0, y:0}, panOrigin = {x:0, y:0};
+  let pinchDist = 0, pinchScale = 1;
+  const MIN_SCALE = 0.2, MAX_SCALE = 8;
+  const root = () => document.getElementById('drawing-root');
+  const panel = () => document.getElementById('canvas-panel');
+  const lbl = () => document.getElementById('zoom-lbl');
+
+  function applyTransform(animate){
+    const r = root(); if(!r) return;
+    r.style.transition = animate ? 'transform .18s ease' : 'none';
+    r.style.transform = `translate(${panX}px,${panY}px) scale(${scale})`;
+    r.style.transformOrigin = '0 0';
+    if(lbl()) lbl().textContent = Math.round(scale*100)+'%';
+  }
+
+  function clampPan(){
+    const r = root(), p = panel(); if(!r||!p) return;
+    const iw = r.offsetWidth * scale, ih = r.offsetHeight * scale;
+    const pw = p.offsetWidth, ph = p.offsetHeight;
+    const minX = Math.min(0, pw - iw - 20);
+    const minY = Math.min(0, ph - ih - 20);
+    panX = Math.max(minX, Math.min(20, panX));
+    panY = Math.max(minY, Math.min(20, panY));
+  }
+
+  function zoomAt(cx, cy, newScale){
+    newScale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, newScale));
+    const r = root(), p = panel(); if(!r||!p) return;
+    const rect = p.getBoundingClientRect();
+    const ox = cx - rect.left, oy = cy - rect.top;
+    panX = ox - (ox - panX) * (newScale / scale);
+    panY = oy - (oy - panY) * (newScale / scale);
+    scale = newScale;
+    clampPan();
+    applyTransform(false);
+  }
+
+  function fitToPanel(animate){
+    const r = root(), p = panel(); if(!r||!p) return;
+    const iw = r.offsetWidth || r.naturalWidth || 1;
+    const ih = r.offsetHeight || r.naturalHeight || 1;
+    const pw = p.offsetWidth - 32, ph = p.offsetHeight - 32;
+    scale = Math.min(pw/iw, ph/ih, 1);
+    panX = (p.offsetWidth - iw*scale)/2;
+    panY = (p.offsetHeight - ih*scale)/2;
+    applyTransform(animate);
+  }
+
+  // Expose fit so loadImg can call it
+  window._zoomFit = fitToPanel;
+
+  // Reset state when opening a project
+  window._zoomReset = function(){
+    scale=1; panX=0; panY=0;
+    const r=root(); if(r){r.style.transform='';r.style.transition='';}
+    const ctrl=document.getElementById('zoom-ctrl');
+    if(ctrl) ctrl.style.display='none';
+  };
+
+  /* ── Buttons ── */
+  document.getElementById('btn-zoom-in').addEventListener('click',()=>{
+    const p=panel(),r=root();if(!r)return;
+    zoomAt(p.offsetWidth/2, p.offsetHeight/2, scale*1.3);
+  });
+  document.getElementById('btn-zoom-out').addEventListener('click',()=>{
+    const p=panel(),r=root();if(!r)return;
+    zoomAt(p.offsetWidth/2, p.offsetHeight/2, scale/1.3);
+  });
+  document.getElementById('btn-zoom-fit').addEventListener('click',()=>fitToPanel(true));
+
+  /* ── Mouse wheel zoom ── */
+  panel().addEventListener('wheel', e=>{
+    const r=root(); if(!r||r.style.display==='none') return;
+    e.preventDefault();
+    const factor = e.deltaY < 0 ? 1.15 : 1/1.15;
+    zoomAt(e.clientX, e.clientY, scale*factor);
+  }, {passive:false});
+
+  /* ── Mouse pan (view mode only, middle-click or space+drag) ── */
+  let spaceDown = false;
+  document.addEventListener('keydown', e=>{ if(e.code==='Space'&&!e.target.matches('input,textarea')){spaceDown=true;const p=panel();if(p)p.style.cursor='grab';e.preventDefault();}});
+  document.addEventListener('keyup',   e=>{ if(e.code==='Space'){spaceDown=false;const p=panel();if(p)p.style.cursor='';}});
+
+  panel().addEventListener('mousedown', e=>{
+    const r=root(); if(!r||r.style.display==='none') return;
+    if(e.button===1 || spaceDown){
+      isPanning=true; panStart={x:e.clientX,y:e.clientY}; panOrigin={x:panX,y:panY};
+      panel().style.cursor='grabbing'; e.preventDefault();
+    }
+  });
+  window.addEventListener('mousemove', e=>{
+    if(!isPanning) return;
+    panX = panOrigin.x + (e.clientX - panStart.x);
+    panY = panOrigin.y + (e.clientY - panStart.y);
+    clampPan(); applyTransform(false);
+  });
+  window.addEventListener('mouseup', e=>{
+    if(!isPanning) return;
+    isPanning=false; panel().style.cursor=spaceDown?'grab':'';
+  });
+
+  /* ── Touch: pinch zoom + 1-finger pan in view mode ── */
+  let touch1={x:0,y:0}, touchOrigin={x:0,y:0}, isTouching=false;
+
+  function getTouchDist(e){ const [a,b]=e.touches; return Math.hypot(b.clientX-a.clientX, b.clientY-a.clientY); }
+  function getTouchMid(e){ const [a,b]=e.touches; return {x:(a.clientX+b.clientX)/2, y:(a.clientY+b.clientY)/2}; }
+
+  panel().addEventListener('touchstart', e=>{
+    const r=root(); if(!r||r.style.display==='none') return;
+    if(e.touches.length===2){
+      e.preventDefault();
+      pinchDist = getTouchDist(e); pinchScale = scale;
+      isTouching=true;
+    } else if(e.touches.length===1){
+      // Only pan in view mode; drawing modes handle their own touches
+      const dm = window._getDrawMode ? window._getDrawMode() : 'view';
+      if(dm==='view'){
+        isTouching=true;
+        touch1={x:e.touches[0].clientX, y:e.touches[0].clientY};
+        touchOrigin={x:panX,y:panY};
+      }
+    }
+  },{passive:false});
+
+  panel().addEventListener('touchmove', e=>{
+    const r=root(); if(!r||r.style.display==='none'||!isTouching) return;
+    if(e.touches.length===2){
+      e.preventDefault();
+      const dist = getTouchDist(e);
+      const mid  = getTouchMid(e);
+      const newScale = pinchScale * (dist / pinchDist);
+      zoomAt(mid.x, mid.y, newScale);
+    } else if(e.touches.length===1){
+      const dm = window._getDrawMode ? window._getDrawMode() : 'view';
+      if(dm==='view'){
+        e.preventDefault();
+        panX = touchOrigin.x + (e.touches[0].clientX - touch1.x);
+        panY = touchOrigin.y + (e.touches[0].clientY - touch1.y);
+        clampPan(); applyTransform(false);
+      }
+    }
+  },{passive:false});
+
+  panel().addEventListener('touchend', e=>{
+    if(e.touches.length<2) isTouching=false;
+  });
+})();
+
+
+/* ══════════════════════════════════════════════════════
+   BOTTOM SHEET (lot panel)
+══════════════════════════════════════════════════════ */
+(function(){
+  const panel = document.getElementById('right-panel');
+  const handle = document.getElementById('rp-drag-handle');
+  if(!panel || !handle) return;
+
+  let startY = 0, startH = 0, isDragging = false;
+  const COLLAPSED = 52;
+  const EXPANDED_VH = window.innerHeight * 0.70;
+
+  function setExpanded(exp, animate){
+    if(animate !== false) panel.style.transition = 'height .3s cubic-bezier(.4,0,.2,1)';
+    else panel.style.transition = 'none';
+    panel.style.height = (exp ? EXPANDED_VH : COLLAPSED) + 'px';
+    panel.classList.toggle('expanded', exp);
+  }
+
+  // Toggle on handle tap
+  handle.addEventListener('click', () => {
+    const isExp = panel.classList.contains('expanded');
+    setExpanded(!isExp, true);
+  });
+
+  // Touch drag on handle
+  handle.addEventListener('touchstart', e => {
+    isDragging = true;
+    startY = e.touches[0].clientY;
+    startH = panel.offsetHeight;
+    panel.style.transition = 'none';
+  }, {passive:true});
+
+  window.addEventListener('touchmove', e => {
+    if(!isDragging) return;
+    const dy = startY - e.touches[0].clientY;
+    const newH = Math.max(COLLAPSED, Math.min(EXPANDED_VH, startH + dy));
+    panel.style.height = newH + 'px';
+  }, {passive:true});
+
+  window.addEventListener('touchend', () => {
+    if(!isDragging) return;
+    isDragging = false;
+    const h = panel.offsetHeight;
+    const mid = (COLLAPSED + EXPANDED_VH) / 2;
+    setExpanded(h > mid, true);
+  });
+
+  // Collapse when canvas tapped (not on panel)
+  document.getElementById('canvas-panel').addEventListener('touchstart', e => {
+    if(!panel.classList.contains('expanded')) return;
+    // only collapse if touch is outside the panel
+    const rect = panel.getBoundingClientRect();
+    const t = e.touches[0];
+    if(t.clientY < rect.top) setExpanded(false, true);
+  }, {passive:true});
+})();
+
+
+/* ══════════════════════════════════════════════════════
+   FILE SYSTEM — Lưu/Mở file vào bộ nhớ điện thoại
+   Dùng File System Access API (Chrome Android >= 86)
+   Fallback: download JSON + upload JSON
+══════════════════════════════════════════════════════ */
+(function(){
+
+  /* ── Gộp toàn bộ dữ liệu dự án (zones + ảnh) thành 1 object ── */
+  function buildSaveData(){
+    return {
+      version: 2,
+      projectId: currentProjId,
+      projectName: (getProjects().find(p=>p.id===currentProjId)||{}).name || 'Dự án',
+      savedAt: new Date().toISOString(),
+      zones: zones,
+      image: imgSrc   // base64 đầy đủ, kể cả ảnh 12MB
+    };
+  }
+
+  /* ── Khôi phục từ object đã lưu ── */
+  function restoreFromData(data){
+    if(!data || data.version !== 2){
+      toast('⚠️ File không đúng định dạng'); return;
+    }
+    // Cập nhật zones
+    zones = data.zones || [];
+    // Cập nhật ảnh
+    if(data.image){
+      imgSrc = data.image;
+      loadImg(imgSrc);
+    }
+    // Lưu vào localStorage/IDB như bình thường (cho session này)
+    if(currentProjId) saveProjectData(currentProjId, zones, imgSrc);
+    renderList(); updateStats();
+    toast(`✓ Đã mở file: ${data.projectName}`);
+  }
+
+  /* ══════════════════════════════════
+     LƯU FILE
+  ══════════════════════════════════ */
+  async function saveToFile(){
+    if(!currentProjId){ toast('⚠️ Chưa mở dự án'); return; }
+    const projName = (getProjects().find(p=>p.id===currentProjId)||{}).name || 'du-an';
+    const safeName = projName.replace(/[^a-zA-Z0-9À-ỹ\s]/g,'').replace(/\s+/g,'-') || 'du-an';
+    const fileName = `mat-bang-${safeName}.matbang`;
+    const jsonStr  = JSON.stringify(buildSaveData());   // giữ nguyên ảnh gốc
+
+    toast('⏳ Đang chuẩn bị file…');
+
+    // Thử File System Access API trước (Chrome Android)
+    if('showSaveFilePicker' in window){
+      try{
+        const fh = await window.showSaveFilePicker({
+          suggestedName: fileName,
+          types:[{ description:'Mặt Bằng File', accept:{'application/json':['.matbang','.json']} }]
+        });
+        const writable = await fh.createWritable();
+        await writable.write(jsonStr);
+        await writable.close();
+        toast(`✓ Đã lưu: ${fileName}`);
+        return;
+      }catch(e){
+        if(e.name==='AbortError') return; // người dùng bấm cancel
+        // API không hỗ trợ → fallback download
+      }
+    }
+
+    // Fallback: tải file về máy
+    const blob = new Blob([jsonStr], {type:'application/json'});
+    const url  = URL.createObjectURL(blob);
+    const a    = document.createElement('a');
+    a.href = url; a.download = fileName;
+    document.body.appendChild(a); a.click();
+    setTimeout(()=>{ URL.revokeObjectURL(url); document.body.removeChild(a); }, 1000);
+    toast(`✓ Đã tải file về: ${fileName}`);
+  }
+
+  /* ══════════════════════════════════
+     MỞ FILE
+  ══════════════════════════════════ */
+  async function loadFromFile(){
+    if(!currentProjId){ toast('⚠️ Hãy mở một dự án trước'); return; }
+
+    // Thử File System Access API
+    if('showOpenFilePicker' in window){
+      try{
+        const [fh] = await window.showOpenFilePicker({
+          types:[{ description:'Mặt Bằng File', accept:{'application/json':['.matbang','.json']} }],
+          multiple: false
+        });
+        const file = await fh.getFile();
+        const text = await file.text();
+        restoreFromData(JSON.parse(text));
+        return;
+      }catch(e){
+        if(e.name==='AbortError') return;
+        // fallback
+      }
+    }
+
+    // Fallback: input file
+    const inp = document.createElement('input');
+    inp.type='file'; inp.accept='.matbang,.json';
+    inp.onchange = async()=>{
+      const f = inp.files[0]; if(!f) return;
+      try{
+        const text = await f.text();
+        restoreFromData(JSON.parse(text));
+      }catch(e){ toast('⚠️ Không đọc được file'); }
+    };
+    inp.click();
+  }
+
+  /* ── Gắn nút ── */
+  document.getElementById('btn-save-file').addEventListener('click', saveToFile);
+  document.getElementById('btn-load-file').addEventListener('click', loadFromFile);
+
+  /* ── Tự động nhắc lưu khi rời trang nếu có thay đổi ── */
+  let _dirty = false;
+  const _origPersist = window.persist;
+  window.persist = function(){
+    _dirty = true;
+    if(_origPersist) _origPersist();
+  };
+  window.addEventListener('beforeunload', e=>{
+    if(_dirty && currentProjId){
+      e.preventDefault();
+      e.returnValue = '';
+    }
+  });
+
+})();
+
+renderProjectScreen();
+
+/* ══════════════════════════════════════════
+   PWA — Service Worker + Install Banner
+══════════════════════════════════════════ */
+(function(){
+
+  /* ── 1. Đăng ký Service Worker ── */
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js')
+      .then(reg => {
+        console.log('[PWA] SW registered');
+        // Kiểm tra update mỗi lần mở app
+        reg.update();
+        // Khi có version mới → hỏi người dùng
+        reg.addEventListener('updatefound', () => {
+          const nw = reg.installing;
+          nw.addEventListener('statechange', () => {
+            if (nw.state === 'installed' && navigator.serviceWorker.controller) {
+              if (confirm('🔄 Có phiên bản mới! Tải lại để cập nhật?')) {
+                nw.postMessage('SKIP_WAITING');
+                location.reload();
+              }
+            }
+          });
+        });
+      })
+      .catch(e => console.warn('[PWA] SW error:', e));
+  }
+
+  /* ── 2. Banner "Cài App" (Add to Home Screen) ── */
+  let deferredPrompt = null;
+
+  // Tạo banner DOM
+  const banner = document.createElement('div');
+  banner.id = 'pwa-banner';
+  banner.style.cssText = `
+    position:fixed;bottom:calc(var(--safe-bottom, 0px) + 70px);left:50%;
+    transform:translateX(-50%) translateY(120px);
+    background:#1a2330;border:1px solid #f0a500;border-radius:14px;
+    padding:12px 16px;display:flex;align-items:center;gap:12px;
+    z-index:9999;box-shadow:0 8px 32px rgba(0,0,0,.6);
+    transition:transform .35s cubic-bezier(.4,0,.2,1);
+    max-width:320px;width:90%;
+  `;
+  banner.innerHTML = `
+    <span style="font-size:24px">📲</span>
+    <div style="flex:1">
+      <div style="font-size:13px;font-weight:800;color:#dce6f0">Cài app vào màn hình chính</div>
+      <div style="font-size:11px;color:#8fa3b8">Dùng offline, nhanh hơn trình duyệt</div>
+    </div>
+    <button id="pwa-install-btn" style="
+      padding:8px 14px;background:#f0a500;color:#000;
+      border:none;border-radius:8px;font-size:12px;font-weight:800;
+      cursor:pointer;font-family:inherit;white-space:nowrap;
+    ">Cài ngay</button>
+    <button id="pwa-dismiss-btn" style="
+      background:transparent;border:none;color:#4a5f72;
+      font-size:18px;cursor:pointer;padding:4px;line-height:1;
+    ">✕</button>
+  `;
+  document.body.appendChild(banner);
+
+  function showBanner() {
+    setTimeout(() => {
+      banner.style.transform = 'translateX(-50%) translateY(0)';
+    }, 2000);
+  }
+
+  function hideBanner() {
+    banner.style.transform = 'translateX(-50%) translateY(120px)';
+  }
+
+  // Lắng nghe sự kiện beforeinstallprompt (Android Chrome)
+  window.addEventListener('beforeinstallprompt', e => {
+    e.preventDefault();
+    deferredPrompt = e;
+    // Chỉ hiện nếu chưa cài
+    if (!window.matchMedia('(display-mode: standalone)').matches) {
+      showBanner();
+    }
+  });
+
+  document.getElementById('pwa-install-btn').addEventListener('click', async () => {
+    hideBanner();
+    if (deferredPrompt) {
+      deferredPrompt.prompt();
+      const { outcome } = await deferredPrompt.userChoice;
+      console.log('[PWA] Install outcome:', outcome);
+      deferredPrompt = null;
+    }
+  });
+
+  document.getElementById('pwa-dismiss-btn').addEventListener('click', () => {
+    hideBanner();
+    // Ẩn 7 ngày
+    localStorage.setItem('pwa-dismissed', Date.now() + 7*24*60*60*1000);
+  });
+
+  // Kiểm tra xem đã dismiss chưa
+  const dismissedUntil = localStorage.getItem('pwa-dismissed');
+  if (dismissedUntil && Date.now() < Number(dismissedUntil)) {
+    banner.style.display = 'none';
+  }
+
+  // Đã cài rồi thì ẩn banner
+  window.addEventListener('appinstalled', () => {
+    hideBanner();
+    console.log('[PWA] App installed!');
+  });
+
+})();
+</script>
+</body>
+</html>
